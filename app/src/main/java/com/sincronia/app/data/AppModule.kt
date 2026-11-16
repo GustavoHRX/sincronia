@@ -6,6 +6,7 @@ import com.sincronia.app.core.database.AppDatabase
 import com.sincronia.app.core.database.AlarmDao
 import com.sincronia.app.core.database.EventDao
 import com.sincronia.app.core.database.MIGRATION_1_2
+import com.sincronia.app.core.database.MIGRATION_2_3
 import com.sincronia.app.data.edit.SyncRequester
 import com.sincronia.app.data.sync.SyncScheduler
 import com.sincronia.app.core.database.OutboxDao
@@ -28,7 +29,7 @@ import javax.inject.Singleton
 object AppModule {
     @Provides @Singleton fun database(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "sincronia.db")
-            .addMigrations(MIGRATION_1_2).build()
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
 
     @Provides fun eventDao(database: AppDatabase): EventDao = database.eventDao()
     @Provides fun taskDao(database: AppDatabase): TaskDao = database.taskDao()

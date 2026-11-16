@@ -6,7 +6,9 @@ import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +61,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.work.WorkInfo
 import com.sincronia.app.BuildConfig
 import com.sincronia.app.R
+import com.sincronia.app.core.auth.AccountSlots
 import com.sincronia.app.data.settings.AppSettings
 import com.sincronia.app.ui.permissions.rememberPermissionStatus
 import java.time.Instant
@@ -75,6 +79,8 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val photo by viewModel.photo.collectAsState()
     val context = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
+    // Sprint 2: account chosen in "Contas conectadas" to disconnect alone.
+    var confirmAccount by remember { mutableStateOf<ConnectedAccountUi?>(null) }
     val shareTitle = stringResource(R.string.settings_diagnostics_share)
 
     LaunchedEffect(Unit) {
@@ -108,8 +114,12 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         if (state.account.needsReauth) {
             Text(stringResource(R.string.settings_reauth), color = MaterialTheme.colorScheme.error)
         }
-        OutlinedButton(onClick = { confirm = true }, enabled = !state.disconnecting) {
-            Text(stringResource(R.string.settings_disconnect))
+        if (state.account.demo) {
+            OutlinedButton(onClick = { confirm = true }, enabled = !state.disconnecting) {
+                Text(stringResource(R.string.settings_disconnect))
+            }
+        } else {
+            ConnectedAccounts(state, viewModel) { confirmAccount = it }
         }
 
         Section(R.string.settings_section_alarms)
@@ -176,6 +186,23 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    confirmAccount?.let { account ->
+        val last = state.accounts.size <= 1
+        AlertDialog(
+            onDismissRequest = { confirmAccount = null },
+            title = { Text(stringResource(R.string.settings_disconnect_one_title, account.email)) },
+            text = {
+                Text(if (last) stringResource(R.string.settings_disconnect_confirm_text)
+                    else stringResource(R.string.settings_disconnect_one_text))
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmAccount = null; viewModel.disconnect(account.accountId) }) {
+                    Text(stringResource(R.string.settings_disconnect))
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmAccount = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -298,4 +325,49 @@ private fun PermissionsSummary(context: Context) {
         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }) { Text(stringResource(R.string.settings_open_app_settings)) }
+}
+
+/** Sprint 2: every connected account with the color of its slot, and "Adicionar conta Google". */
+@Composable
+private fun ConnectedAccounts(state: SettingsUiState, viewModel: SettingsViewModel, onDisconnect: (ConnectedAccountUi) -> Unit) {
+    val activity = LocalActivity.current
+    val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        viewModel.onAddAccountConsent(it.data)
+    }
+    LaunchedEffect(state.addAccount.consent) {
+        state.addAccount.consent?.let {
+            viewModel.addAccountConsentLaunched()
+            consentLauncher.launch(IntentSenderRequest.Builder(it.intentSender).build())
+        }
+    }
+    Label(R.string.settings_accounts)
+    state.accounts.forEach { account ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(16.dp).clip(CircleShape).background(Color(account.color)))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_account_slot, account.slot) + " · " + (account.name ?: account.email))
+                Text(account.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (account.needsReauth) {
+                    Text(stringResource(R.string.settings_reauth), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
+                }
+            }
+            TextButton(onClick = { onDisconnect(account) }, enabled = !state.disconnecting) {
+                Text(stringResource(R.string.settings_disconnect))
+            }
+        }
+    }
+    val full = state.accounts.size >= AccountSlots.MAX
+    OutlinedButton(onClick = { activity?.let(viewModel::addAccount) }, enabled = !full && !state.addAccount.busy && activity != null) {
+        Text(stringResource(R.string.settings_add_account))
+    }
+    when (state.addAccount.message) {
+        AddAccountMessage.NONE -> if (full) R.string.settings_accounts_full else null
+        AddAccountMessage.ADDED -> R.string.settings_account_added
+        AddAccountMessage.CANCELLED -> R.string.settings_add_account_cancelled
+        AddAccountMessage.NO_ACCOUNT -> R.string.settings_add_account_no_account
+        AddAccountMessage.TOO_MANY -> R.string.settings_accounts_full
+        AddAccountMessage.MISSING_SCOPES -> R.string.settings_add_account_missing_scopes
+        AddAccountMessage.FAILED -> R.string.settings_add_account_failed
+    }?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }

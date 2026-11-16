@@ -135,4 +135,52 @@ class AlarmSchedulerTest {
         scheduler.rescheduleAll(a, now, zone)
         assertEquals(2, scheduled.size)
     }
+
+    @Test fun `AUTO rings at every reminder of the event, each with its own request code`() = runBlocking {
+        // 30/09 at 11:00 local, reminders 1 day, 2 h and 10 min before: all in the future at 29/09 09:00.
+        val tomorrow = event("exam", "11:00").let {
+            it.copy(startAt = it.startAt!!.plusSeconds(86400), endAt = it.endAt!!.plusSeconds(86400),
+                reminderUseDefault = false, reminderMinutes = listOf(1440, 120, 10))
+        }
+        db.eventDao().upsert(listOf(tomorrow))
+        scheduler.rescheduleAll(a, now, zone)
+        assertEquals(listOf(Instant.parse("2026-09-29T14:00:00Z"), Instant.parse("2026-09-30T12:00:00Z"),
+            Instant.parse("2026-09-30T13:50:00Z")), scheduled.values.sorted())
+        assertEquals(3, scheduled.keys.size)
+        assertEquals(listOf(0, 1, 2), db.alarmDao().all(a).map { it.slot }.sorted())
+        val first = calls.toList()
+        scheduler.rescheduleAll(a, now, zone)
+        assertEquals(first, calls)
+
+        // Down to one reminder: the two extra alarms are cancelled.
+        db.eventDao().upsert(listOf(tomorrow.copy(reminderMinutes = listOf(10))))
+        scheduler.rescheduleAll(a, now, zone)
+        assertEquals(listOf(Instant.parse("2026-09-30T13:50:00Z")), scheduled.values.toList())
+        assertEquals(1, db.alarmDao().scheduled().size)
+    }
+
+    @Test fun `passed reminders give one notice only when the last one has passed too`() = runBlocking {
+        db.eventDao().upsert(listOf(
+            event("soon", "09:05").copy(reminderUseDefault = false, reminderMinutes = listOf(60, 10)),
+            event("later", "09:30").copy(reminderUseDefault = false, reminderMinutes = listOf(60, 10)),
+        ))
+        scheduler.rescheduleAll(a, now, zone)
+        assertEquals(listOf("soon"), lateNotices)
+        assertEquals(listOf(Instant.parse("2026-09-29T12:20:00Z")), scheduled.values.toList())
+    }
+
+    @Test fun `alarms of every connected account are kept together`() = runBlocking {
+        val b = "acc-b"
+        db.syncMetaDao().upsert(SyncMetaEntity("$b:calendar:primary:defaultReminders", b, "[10]"))
+        db.eventDao().upsert(listOf(event("a", "10:00"), event("b1", "11:00").copy(accountId = b)))
+        scheduler.rescheduleAll(listOf(a, b), now, zone)
+        assertEquals(2, scheduled.size)
+        assertEquals(setOf(a, b), db.alarmDao().scheduled().map { it.accountId }.toSet())
+        val first = calls.toList()
+        scheduler.rescheduleAll(listOf(a, b), now, zone)
+        assertEquals(first, calls)
+        // The account that left (no longer listed) loses its alarm; the other keeps it.
+        scheduler.rescheduleAll(listOf(b), now, zone)
+        assertEquals(listOf(b), db.alarmDao().scheduled().map { it.accountId })
+    }
 }

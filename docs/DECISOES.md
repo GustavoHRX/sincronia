@@ -72,3 +72,16 @@ Formato: data · decisão · motivo.
 - **13/11/2026 · Backup do Android desligado** (`allowBackup=false`, regras de nuvem e de transferência excluindo tudo). Motivo: seção 12, nenhum dado sai do celular; depois de restaurar, basta entrar de novo.
 - **13/11/2026 · Chave de release fora do repositório**, com senha aleatória longa (`key.properties` e keystore nunca são versionados). Motivo: sem a chave não há como atualizar o app instalado, então ela fica guardada à parte.
 - **13/11/2026 · Ícone sem texto**: calendário branco com sino sobre `#1565C0`; a mesma camada branca serve de ícone monocromático.
+- **15/11/2026 · Lembretes e alarmes com os limites do Google Agenda** (decisão do dono do projeto): de 0 a 40320 min (4 semanas) antes, no máximo 5 por evento, como na referência `events` da Calendar API (conferida em 15/11). Sem lembrete só local acima disso. Unidades do editor: minutos, horas, dias e semanas (meses e ano passariam do limite).
+- **15/11/2026 · AUTO toca em cada lembrete do Google**, não só no mais antecipado: um evento com 1 dia e 2 h toca as duas vezes. Cada alarme tem uma linha em `alarms` (coluna `slot`, 0 a 4; migração 2→3); a linha 0 guarda a escolha do usuário (modo, minutos, hora). OFFSET e TIME continuam com um alarme só. Motivo: cada lembrete gera o seu alarme; soneca e dispensa ficam por alarme.
+- **15/11/2026 · Evento novo passa a nascer em AUTO** (com o lembrete do "Alarme padrão para novos eventos"), em vez de OFFSET com o mesmo valor. Toca no mesmo horário de antes e também nos lembretes que o usuário acrescentar.
+- **15/11/2026 · Lembretes passados de um AUTO não avisam um a um**: o aviso "Começa em breve" sai só quando até o último (mais perto do início) já passou; no editor, o aviso de alarme no passado vale para AUTO na mesma regra.
+- **15/11/2026 · Tarefas ficam como estão** (decisão do dono do projeto): data e hora específicas, alarme na hora, sem vários lembretes.
+- **15/11/2026 · Seletor de mês da Agenda com o `DatePickerDialog` do Material 3**, aberto ao tocar no intervalo da semana. Os quadradinhos dos dias continuam escolhendo o dia.
+- **15/11/2026 · Lembretes por e-mail vindos do Google não são guardados** (só `popup`, como antes); ao salvar os lembretes no app, o evento fica só com os de notificação. Limitação conhecida.
+- **15/11/2026 · Projeto em fases**: a Fase 1 (M0 a M7, a especificação original) terminou em 13/11; daqui em diante, correções e melhorias formam a Fase 2, com uma sprint numerada por pedido.
+- **15/11/2026 · Várias contas Google** (Fase 2, Sprint 2), no máximo 3. Decisões do dono do projeto:
+  - **Cores RGB puras por lugar:** c1 azul `#0000FF`, c2 verde `#00FF00`, c3 vermelho `#FF0000`.
+  - **Lugares fixos:** cada conta fica no lugar em que entrou. Quem sai libera o lugar e leva a cor, os eventos e as tarefas dela; as outras mantêm cor e ordem. A próxima conta conectada ocupa o primeiro lugar livre.
+  - **Tarefas também levam a cor da conta.**
+  - Fora do escopo: mais de 3 contas, outras agendas da mesma conta (o app não usa `calendarList`), mover item entre contas, cor livre, várias contas no modo demonstração.

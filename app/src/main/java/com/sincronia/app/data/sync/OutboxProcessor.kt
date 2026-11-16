@@ -7,11 +7,10 @@ import com.sincronia.app.core.database.EventEntity
 import com.sincronia.app.core.database.OutboxEntity
 import com.sincronia.app.core.database.TaskEntity
 import com.sincronia.app.core.log.AppLogger
-import com.sincronia.app.core.network.CalendarApi
+import com.sincronia.app.core.network.GoogleApiProvider
 import com.sincronia.app.core.network.EventDto
 import com.sincronia.app.core.network.GoogleBodies
 import com.sincronia.app.core.network.TaskDto
-import com.sincronia.app.core.network.TasksApi
 import com.sincronia.app.core.network.googleReason
 import com.sincronia.app.core.network.isTransient
 import com.sincronia.app.data.GoogleMappers
@@ -32,8 +31,7 @@ import retrofit2.HttpException
  */
 class OutboxProcessor @Inject constructor(
     private val database: AppDatabase,
-    private val calendar: CalendarApi,
-    private val tasks: TasksApi,
+    private val apis: GoogleApiProvider,
     private val logger: AppLogger,
 ) {
     /** Thrown when a PATCH got 404/410 but the item still exists (it may be just created). */
@@ -63,32 +61,32 @@ class OutboxProcessor @Inject constructor(
         when (entry.operation) {
             Operation.CREATE -> {
                 val dto = try {
-                    calendar.insert(GoogleBodies.event(event))
+                    apis.calendar(entry.accountId).insert(GoogleBodies.event(event))
                 } catch (error: HttpException) {
                     // 409 duplicate on a retry: the first attempt created it.
-                    if (error.code() == 409) calendar.event(id) else throw error
+                    if (error.code() == 409) apis.calendar(entry.accountId).event(id) else throw error
                 }
                 succeedEvent(entry, dto)
             }
             Operation.UPDATE -> {
                 val dto = try {
-                    calendar.patch(id, GoogleBodies.event(event, entry.changedFields))
+                    apis.calendar(entry.accountId).patch(id, GoogleBodies.event(event, entry.changedFields))
                 } catch (error: HttpException) {
                     if (error.code() !in GONE) throw error
-                    if (eventGone(id)) return removeLocal(entry) else throw NotYetVisible()
+                    if (eventGone(entry.accountId, id)) return removeLocal(entry) else throw NotYetVisible()
                 }
                 succeedEvent(entry, dto)
             }
             Operation.DELETE -> {
-                val response = calendar.delete(id)
+                val response = apis.calendar(entry.accountId).delete(id)
                 if (!response.isSuccessful && response.code() !in GONE) throw HttpException(response)
                 removeLocal(entry)
             }
         }
     }
 
-    private suspend fun eventGone(id: String): Boolean = try {
-        calendar.event(id).status == "cancelled"
+    private suspend fun eventGone(accountId: String, id: String): Boolean = try {
+        apis.calendar(accountId).event(id).status == "cancelled"
     } catch (error: HttpException) {
         if (error.code() in GONE) true else throw error
     }
@@ -108,7 +106,7 @@ class OutboxProcessor @Inject constructor(
             Operation.CREATE -> {
                 val listId = task.taskListId
                 val dto = (if (entry.lastError == TIMEOUT) findCreated(task, entry.createdAt) else null)
-                    ?: tasks.insert(listId, GoogleBodies.task(task, time = taskTime(task)))
+                    ?: apis.tasks(entry.accountId).insert(listId, GoogleBodies.task(task, time = taskTime(task)))
                 succeedTask(entry, dto, listId)
             }
             Operation.UPDATE -> {
@@ -116,7 +114,7 @@ class OutboxProcessor @Inject constructor(
                 var listId = task.remoteTaskListId ?: task.taskListId
                 var dto: TaskDto? = null
                 if (task.taskListId != listId) {
-                    dto = tasks.move(listId, id, task.taskListId)
+                    dto = apis.tasks(entry.accountId).move(listId, id, task.taskListId)
                     listId = task.taskListId
                     // Remember the move at once so a failed PATCH does not move again.
                     task = task.copy(remoteTaskListId = listId)
@@ -125,17 +123,17 @@ class OutboxProcessor @Inject constructor(
                 val fields = entry.changedFields - TaskField.LIST
                 if (fields.isNotEmpty()) {
                     dto = try {
-                        tasks.patch(listId, id, GoogleBodies.task(task, fields, taskTime(task)))
+                        apis.tasks(entry.accountId).patch(listId, id, GoogleBodies.task(task, fields, taskTime(task)))
                     } catch (error: HttpException) {
                         if (error.code() !in GONE) throw error
-                        if (taskGone(listId, id)) return removeLocal(entry) else throw NotYetVisible()
+                        if (taskGone(entry.accountId, listId, id)) return removeLocal(entry) else throw NotYetVisible()
                     }
                 }
                 succeedTask(entry, dto, listId)
             }
             Operation.DELETE -> {
                 val id = task.googleId ?: return removeLocal(entry)
-                val response = tasks.delete(task.remoteTaskListId ?: task.taskListId, id)
+                val response = apis.tasks(entry.accountId).delete(task.remoteTaskListId ?: task.taskListId, id)
                 if (!response.isSuccessful && response.code() !in GONE) throw HttpException(response)
                 removeLocal(entry)
             }
@@ -149,7 +147,7 @@ class OutboxProcessor @Inject constructor(
     private suspend fun findCreated(task: TaskEntity, createdAt: Instant): TaskDto? {
         var pageToken: String? = null
         do {
-            val page = tasks.tasks(task.taskListId, createdAt.minus(Duration.ofMinutes(2)).toString(), pageToken)
+            val page = apis.tasks(task.accountId).tasks(task.taskListId, createdAt.minus(Duration.ofMinutes(2)).toString(), pageToken)
             page.items.firstOrNull {
                 !it.deleted && it.title == task.title && it.due?.let(TaskDueDate::parse) == task.dueDate
             }?.let { return it }
@@ -158,8 +156,8 @@ class OutboxProcessor @Inject constructor(
         return null
     }
 
-    private suspend fun taskGone(listId: String, id: String): Boolean = try {
-        tasks.task(listId, id).deleted
+    private suspend fun taskGone(accountId: String, listId: String, id: String): Boolean = try {
+        apis.tasks(accountId).task(listId, id).deleted
     } catch (error: HttpException) {
         if (error.code() in GONE) true else throw error
     }
@@ -249,7 +247,7 @@ class OutboxProcessor @Inject constructor(
         if (row.operation == Operation.CREATE) return removeLocal(row)
         if (itemType == ItemType.EVENT) {
             val local = database.eventDao().byLocalId(accountId, localId) ?: return removeLocal(row)
-            val remote = goneAsNull { calendar.event(local.googleId!!) }
+            val remote = goneAsNull { apis.calendar(accountId).event(local.googleId!!) }
             val zone = database.syncMetaDao().value(accountId, "$accountId:calendar:primary:timeZone")
             val mapped = remote?.let { GoogleMappers.event(it, accountId, zone) } ?: return removeLocal(row)
             database.withTransaction {
@@ -259,7 +257,7 @@ class OutboxProcessor @Inject constructor(
         } else {
             val local = database.taskDao().byLocalId(accountId, localId) ?: return removeLocal(row)
             val listId = local.remoteTaskListId ?: local.taskListId
-            val remote = goneAsNull { tasks.task(listId, local.googleId!!) }
+            val remote = goneAsNull { apis.tasks(accountId).task(listId, local.googleId!!) }
             if (remote == null || remote.deleted) return removeLocal(row)
             val mapped = GoogleMappers.task(remote, accountId, listId)
             database.withTransaction {

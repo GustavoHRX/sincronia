@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.sincronia.app.R
+import com.sincronia.app.ui.components.LocalAccountColors
 import com.sincronia.app.core.database.TaskEntity
 import com.sincronia.app.ui.components.EventCard
 import com.sincronia.app.ui.components.ItemActions
@@ -58,6 +60,8 @@ private val hourFormat = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 fun TodayScreen(actions: ItemActions, viewModel: TodayViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val accountColors by viewModel.colors.collectAsState()
+    CompositionLocalProvider(LocalAccountColors provides accountColors) {
     val status by viewModel.status.collectAsState()
     val permissions = rememberPermissionStatus()
     val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
@@ -88,6 +92,7 @@ fun TodayScreen(actions: ItemActions, viewModel: TodayViewModel = hiltViewModel(
         }
     }
     NewItemButton({ actions.newItem(state.date, null, null) }, Modifier.align(Alignment.BottomEnd))
+    }
     }
 }
 

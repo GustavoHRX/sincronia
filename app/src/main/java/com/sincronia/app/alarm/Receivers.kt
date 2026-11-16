@@ -69,7 +69,7 @@ class BootReceiver : BroadcastReceiver() {
         // request code replaces), so never trust the table's "scheduled" here.
         scheduler.systemAlarmsCleared()
         // Waits for the stored account: a slow read right after boot must not look like "signed out".
-        scheduler.rescheduleAll(account.current(), now)
+        scheduler.rescheduleAll(account.all(), now)
     }
 }
 
@@ -82,13 +82,16 @@ class DailySummaryReceiver : BroadcastReceiver() {
     @Inject lateinit var account: ActiveAccount
 
     override fun onReceive(context: Context, intent: Intent) = runAsync {
-        val accountId = account.current() ?: return@runAsync
+        val accountIds = account.all().takeIf { it.isNotEmpty() } ?: return@runAsync
         val today = LocalDate.now()
-        val timed = database.alarmDao().all(accountId).filter { it.itemType == "TASK" && it.mode == "TIME" }
-            .map { it.itemLocalId }.toSet()
-        val titles = database.taskDao().alarmCandidates(accountId, today, today.plusDays(1))
-            .filter { it.localId !in timed }.map { it.title }
+        // Sprint 2: one summary with the untimed tasks of every connected account.
+        val titles = accountIds.flatMap { accountId ->
+            val timed = database.alarmDao().all(accountId).filter { it.itemType == "TASK" && it.mode == "TIME" }
+                .map { it.itemLocalId }.toSet()
+            database.taskDao().alarmCandidates(accountId, today, today.plusDays(1))
+                .filter { it.localId !in timed }.map { it.title }
+        }
         notifier.dailySummary(titles)
-        scheduler.rescheduleAll(accountId)
+        scheduler.rescheduleAll(accountIds)
     }
 }

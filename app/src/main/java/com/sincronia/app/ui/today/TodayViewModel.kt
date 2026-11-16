@@ -18,6 +18,7 @@ import com.sincronia.app.core.database.EventEntity
 import com.sincronia.app.core.database.TaskEntity
 import com.sincronia.app.core.log.AppLogger
 import com.sincronia.app.data.ActiveAccount
+import com.sincronia.app.data.mergeAccounts
 import com.sincronia.app.data.edit.EditRepository
 import com.sincronia.app.data.calendar.EventRepository
 import com.sincronia.app.data.sync.SyncCoordinator
@@ -51,7 +52,7 @@ class TodayViewModel @Inject constructor(
     activeAccount: ActiveAccount,
     private val edits: EditRepository,
     private val alarms: com.sincronia.app.core.database.AlarmDao,
-    accounts: AccountStore,
+    private val accounts: AccountStore,
     settings: SettingsRepository,
     private val auth: GoogleAuthManager,
     private val notifier: AlarmNotifier,
@@ -72,13 +73,17 @@ class TodayViewModel @Inject constructor(
     private val refreshing = MutableStateFlow(false)
     private val reconnect = MutableStateFlow(ReconnectState())
 
-    private val day = combine(today, activeAccount.id) { date, accountId -> date to accountId }.flatMapLatest { (date, accountId) ->
+    /** ARGB per account (Sprint 2), for the stripe of each card. */
+    val colors: StateFlow<Map<String, Long>> = activeAccount.colors
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private val day = combine(today, activeAccount.ids) { date, accountIds -> date to accountIds }.flatMapLatest { (date, accountIds) ->
         combine(
-            events.day(accountId, date),
-            tasks.overdue(accountId, date),
-            tasks.day(accountId, date),
-            tasks.completedOn(accountId, date, zone),
-            alarms.observeTaskTimes(accountId),
+            events.day(accountIds, date),
+            tasks.overdue(accountIds, date),
+            tasks.day(accountIds, date),
+            tasks.completedOn(accountIds, date, zone),
+            accountIds.mergeAccounts { alarms.observeTaskTimes(it) },
         ) { dayEvents, overdue, todayTasks, completed, times ->
             DayItems(date, dayEvents, overdue, todayTasks, completed,
                 times.mapNotNull { a -> a.localTime?.let { a.itemLocalId to it } }.toMap())
@@ -100,15 +105,20 @@ class TodayViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
 
     /** M7 banners above the day: lost authorization (spec 6.4, step 6) and the last sync failing. */
-    val status: StateFlow<TodayStatus> = combine(accounts.account, settings.syncFailed, reconnect) { account, failed, r ->
-        TodayStatus(needsReconnect = account?.authState == AuthState.NEEDS_REAUTH, syncFailed = failed, reconnect = r)
+    val status: StateFlow<TodayStatus> = combine(accounts.accounts, settings.syncFailed, reconnect) { list, failed, r ->
+        // Sprint 2: any connected account that lost its authorization shows the banner.
+        TodayStatus(needsReconnect = list.any { it.authState == AuthState.NEEDS_REAUTH }, syncFailed = failed, reconnect = r)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayStatus())
 
     /** "Reconectar": asks Google again from the foreground; the consent screen is opened by TodayScreen. */
     fun reconnect() {
         if (reconnect.value.busy) return
         reconnect.value = ReconnectState(busy = true)
-        viewModelScope.launch { applyAuthorization(auth.authorize()) }
+        viewModelScope.launch {
+            // The first account that needs it; after it, the banner stays while another one still does.
+            val target = accounts.all().firstOrNull { it.authState == AuthState.NEEDS_REAUTH }
+            applyAuthorization(auth.authorize(target?.accountId))
+        }
     }
 
     fun consentLaunched() = reconnect.update { it.copy(consent = null) }
@@ -121,7 +131,9 @@ class TodayViewModel @Inject constructor(
         when (outcome) {
             // GoogleAuthManager marks the account AUTHORIZED: the banner goes away and the sync resumes.
             is AuthorizationOutcome.Authorized -> {
-                notifier.cancelReconnect()
+                viewModelScope.launch {
+                    if (accounts.all().none { it.authState == AuthState.NEEDS_REAUTH }) notifier.cancelReconnect()
+                }
                 SyncScheduler.enqueue(context)
                 reconnect.value = ReconnectState()
             }

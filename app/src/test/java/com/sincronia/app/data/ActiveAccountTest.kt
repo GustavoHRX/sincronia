@@ -34,4 +34,12 @@ class ActiveAccountTest {
         accounts.save("sub-123", "x@y.z", null, null)
         assertEquals("sub-123", active.current())
     }
+
+    @Test fun `all lists every account in slot order, or only demo`() = runBlocking {
+        accounts.save("a", "a@x", null, null)
+        accounts.save("b", "b@x", null, null)
+        assertEquals(listOf("a", "b"), active.all())
+        demo.enable()
+        assertEquals(listOf("demo"), active.all())
+    }
 }

@@ -110,3 +110,19 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         }
     }
 }
+
+/**
+ * v3: several alarms per event (one per Google reminder, up to 5). The unique index moves from the
+ * item to (item, slot); existing rows become slot 0 and keep their id, which is the PendingIntent
+ * request code of an alarm already registered in AlarmManager.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `alarms` ADD COLUMN `slot` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("DROP INDEX IF EXISTS `index_alarms_accountId_itemType_itemLocalId`")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_alarms_accountId_itemType_itemLocalId_slot` ON `alarms` " +
+                "(`accountId`, `itemType`, `itemLocalId`, `slot`)",
+        )
+    }
+}

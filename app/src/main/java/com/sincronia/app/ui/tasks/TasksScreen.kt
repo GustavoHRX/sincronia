@@ -13,10 +13,16 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +37,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.sincronia.app.R
+import com.sincronia.app.ui.components.LocalAccountColors
 import com.sincronia.app.core.database.TaskEntity
 import com.sincronia.app.data.edit.ItemType
 import com.sincronia.app.ui.components.ItemActions
@@ -43,6 +50,8 @@ import java.time.LocalDate
 @Composable
 fun TasksScreen(actions: ItemActions, viewModel: TasksViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val accountColors = state.colors
+    CompositionLocalProvider(LocalAccountColors provides accountColors) {
     var expanded by remember { mutableStateOf(false) }
     val open = state.tasks.filter { it.status != "completed" }
     val completed = state.tasks.filter { it.status == "completed" }
@@ -54,6 +63,9 @@ fun TasksScreen(actions: ItemActions, viewModel: TasksViewModel = hiltViewModel(
             state.lists.forEach { list ->
                 FilterChip(selected = state.selectedListId == list.googleId,
                     onClick = { viewModel.selectList(list.googleId) }, label = { Text(list.title) },
+                    leadingIcon = state.colors[list.accountId]?.let { argb ->
+                        { Box(Modifier.size(10.dp).clip(CircleShape).background(Color(argb))) }
+                    },
                     modifier = Modifier.padding(end = 8.dp))
             }
         }
@@ -73,6 +85,7 @@ fun TasksScreen(actions: ItemActions, viewModel: TasksViewModel = hiltViewModel(
         }
     }
     NewItemButton({ actions.newItem(LocalDate.now(), ItemType.TASK, state.selectedListId) }, Modifier.align(Alignment.BottomEnd))
+    }
     }
 }
 

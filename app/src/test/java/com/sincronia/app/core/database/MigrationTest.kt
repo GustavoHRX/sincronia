@@ -84,10 +84,10 @@ class MigrationTest {
         context.deleteDatabase(dbName)
     }
 
-    // Room validates the migrated schema against version 2 when it opens the file.
-    @Test fun `migration 1 to 2 turns ISO text into epoch milliseconds and keeps the data`() = runBlocking {
+    // Room validates the migrated schema against the current version when it opens the file.
+    @Test fun `migrations 1 to 3 turn ISO text into epoch milliseconds, add alarm slots and keep the data`() = runBlocking {
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(MIGRATION_1_2).allowMainThreadQueries().build().also { room = it }
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).allowMainThreadQueries().build().also { room = it }
 
         val whole = db.eventDao().byGoogleId("demo", "whole")!!
         assertEquals(Instant.parse("2026-09-29T12:00:00Z"), whole.startAt)
@@ -103,7 +103,13 @@ class MigrationTest {
         assertEquals(Instant.parse("2026-09-29T15:30:00.250Z"), task.completedAt)
         assertEquals(LocalDate.of(2026, 9, 29), task.dueDate)
         assertEquals(Instant.parse("2026-09-01T08:00:00Z"), db.taskListDao().all("demo").single().remoteUpdated)
-        assertEquals(Instant.parse("2026-09-29T11:50:00Z"), db.alarmDao().forItem("demo", "EVENT", "whole")!!.triggerAt)
+        val alarm = db.alarmDao().forItem("demo", "EVENT", "whole")!!
+        assertEquals(Instant.parse("2026-09-29T11:50:00Z"), alarm.triggerAt)
+        // v3: the old row is slot 0 with the same id, and the same event can now hold a second alarm.
+        assertEquals(0, alarm.slot)
+        db.alarmDao().upsert(alarm.copy(id = 0, slot = 1))
+        assertEquals(listOf(0, 1), db.alarmDao().all("demo").map { it.slot }.sorted())
+        assertEquals(alarm.id, db.alarmDao().forItem("demo", "EVENT", "whole")!!.id)
         val entry = db.outboxDao().forItem("demo", "EVENT", "whole")!!
         assertEquals(Instant.parse("2026-09-29T11:00:00Z"), entry.createdAt)
         assertEquals(listOf("title"), entry.changedFields)
@@ -120,7 +126,7 @@ class MigrationTest {
     // The v1 limitation: as text, "12:00:00.500Z" sorted before "12:00:00Z".
     @Test fun `instants in the same second are ordered by time after the migration`() = runBlocking {
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(MIGRATION_1_2).allowMainThreadQueries().build().also { room = it }
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).allowMainThreadQueries().build().also { room = it }
         val day = LocalDate.of(2026, 9, 29)
         val ordered = db.eventDao().observeDay(
             "demo", day, Instant.parse("2026-09-29T00:00:00Z"), Instant.parse("2026-09-30T00:00:00Z"),

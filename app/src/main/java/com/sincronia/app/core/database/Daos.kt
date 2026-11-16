@@ -25,6 +25,9 @@ interface EventDao {
     suspend fun alarmCandidates(accountId: String, from: Instant, to: Instant, fromDate: LocalDate, toDate: LocalDate): List<EventEntity>
     @Query("SELECT * FROM events WHERE accountId = :accountId AND localId = :localId LIMIT 1")
     suspend fun byLocalId(accountId: String, localId: String): EventEntity?
+    /** localIds are UUIDs, unique across accounts: finds the account of an item opened by id (Sprint 2). */
+    @Query("SELECT * FROM events WHERE localId = :localId LIMIT 1")
+    suspend fun byLocalIdAnyAccount(localId: String): EventEntity?
     @Query("SELECT * FROM events WHERE accountId = :accountId AND localId = :localId LIMIT 1")
     fun observe(accountId: String, localId: String): Flow<EventEntity?>
     @Query("DELETE FROM events WHERE accountId = :accountId AND localId IN (:localIds)")
@@ -52,6 +55,8 @@ interface TaskDao {
     suspend fun alarmCandidates(accountId: String, from: LocalDate, to: LocalDate): List<TaskEntity>
     @Query("SELECT * FROM tasks WHERE accountId = :accountId AND localId = :localId LIMIT 1")
     suspend fun byLocalId(accountId: String, localId: String): TaskEntity?
+    @Query("SELECT * FROM tasks WHERE localId = :localId LIMIT 1")
+    suspend fun byLocalIdAnyAccount(localId: String): TaskEntity?
     @Query("SELECT * FROM tasks WHERE accountId = :accountId AND localId = :localId LIMIT 1")
     fun observe(accountId: String, localId: String): Flow<TaskEntity?>
     @Query("DELETE FROM tasks WHERE accountId = :accountId AND localId IN (:localIds)")
@@ -75,17 +80,18 @@ interface TaskListDao {
 @Dao
 interface AlarmDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(alarm: AlarmEntity): Long
-    @Query("SELECT * FROM alarms WHERE accountId = :accountId AND itemType = :itemType AND itemLocalId = :itemLocalId LIMIT 1")
+    @Query("SELECT * FROM alarms WHERE accountId = :accountId AND itemType = :itemType AND itemLocalId = :itemLocalId AND slot = 0")
     suspend fun forItem(accountId: String, itemType: String, itemLocalId: String): AlarmEntity?
     @Query("SELECT * FROM alarms WHERE accountId = :accountId AND triggerAt > :now ORDER BY triggerAt LIMIT 50")
     suspend fun upcoming(accountId: String, now: Instant): List<AlarmEntity>
     @Query("SELECT * FROM alarms WHERE accountId = :accountId") suspend fun all(accountId: String): List<AlarmEntity>
     @Query("SELECT * FROM alarms WHERE id = :id") suspend fun byId(id: Int): AlarmEntity?
     @Query("SELECT * FROM alarms WHERE scheduled = 1") suspend fun scheduled(): List<AlarmEntity>
-    @Query("SELECT * FROM alarms WHERE accountId = :accountId AND itemType = 'TASK' AND mode = 'TIME'")
+    @Query("SELECT * FROM alarms WHERE accountId = :accountId AND itemType = 'TASK' AND mode = 'TIME' AND slot = 0")
     fun observeTaskTimes(accountId: String): Flow<List<AlarmEntity>>
-    @Query("SELECT * FROM alarms WHERE accountId = :accountId AND itemType = :itemType AND itemLocalId = :itemLocalId LIMIT 1")
+    @Query("SELECT * FROM alarms WHERE accountId = :accountId AND itemType = :itemType AND itemLocalId = :itemLocalId AND slot = 0")
     fun observeForItem(accountId: String, itemType: String, itemLocalId: String): Flow<AlarmEntity?>
+    @Query("DELETE FROM alarms WHERE accountId = :accountId") suspend fun deleteAccount(accountId: String)
     @Query("DELETE FROM alarms WHERE accountId = :accountId AND itemType = :itemType AND itemLocalId = :itemLocalId")
     suspend fun deleteForItem(accountId: String, itemType: String, itemLocalId: String)
 }
@@ -100,6 +106,7 @@ interface OutboxDao {
     @Query("SELECT * FROM outbox WHERE accountId = :accountId AND itemType = :type AND itemLocalId = :localId LIMIT 1")
     suspend fun forItem(accountId: String, type: String, localId: String): OutboxEntity?
     @Query("DELETE FROM outbox WHERE id = :id") suspend fun delete(id: Long)
+    @Query("DELETE FROM outbox WHERE accountId = :accountId") suspend fun deleteAccount(accountId: String)
     @Query("SELECT * FROM outbox WHERE accountId = :accountId AND state = 'FAILED'")
     fun observeFailed(accountId: String): Flow<List<OutboxEntity>>
 }
@@ -111,6 +118,7 @@ interface SyncMetaDao {
     suspend fun value(accountId: String, key: String): String?
     @Query("SELECT `key` FROM sync_meta WHERE accountId = :accountId AND `key` LIKE :pattern")
     suspend fun keysLike(accountId: String, pattern: String): List<String>
+    @Query("DELETE FROM sync_meta WHERE accountId = :accountId") suspend fun deleteAccount(accountId: String)
     @Query("DELETE FROM sync_meta WHERE accountId = :accountId AND `key` = :key")
     suspend fun delete(accountId: String, key: String)
 }

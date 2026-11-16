@@ -43,37 +43,67 @@ class AlarmScheduler @Inject constructor(
 ) {
     private val mutex = Mutex()
 
-    private data class Candidate(val itemType: String, val localId: String, val raw: Instant?, val eventStart: Instant?)
+    /** [last] = latest alarm of the item: only it may become a "starts soon" notice. */
+    private data class Candidate(
+        val accountId: String,
+        val itemType: String,
+        val localId: String,
+        val slot: Int,
+        val raw: Instant?,
+        val eventStart: Instant?,
+        val last: Boolean = true,
+    ) {
+        data class Key(val accountId: String, val itemType: String, val localId: String, val slot: Int)
+    }
 
+    /** Single-account form; null = signed out (cancels everything). */
     suspend fun rescheduleAll(accountId: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()) =
-        mutex.withLock {
-            if (accountId == null) return@withLock cancelAll()
-            val today = now.atZone(zone).toLocalDate()
-            val defaults = database.syncMetaDao().value(accountId, "$accountId:calendar:primary:defaultReminders")
-                ?.let { runCatching { Json.decodeFromString(ListSerializer(Int.serializer()), it) }.getOrNull() }.orEmpty()
-            val alarms = database.alarmDao().all(accountId).associateBy { it.itemType to it.itemLocalId }
-            val seriesPrefix = "$accountId:${AlarmPlanner.SERIES_OFF_PREFIX}"
-            val seriesOff = database.syncMetaDao().keysLike(accountId, "$seriesPrefix%").map { it.removePrefix(seriesPrefix) }.toSet()
+        rescheduleAll(listOfNotNull(accountId), now, zone)
 
-            // Google reminders go up to 4 weeks before the start, so look that far for events.
-            val events = database.eventDao().alarmCandidates(accountId, now.minus(Duration.ofDays(1)),
-                now.plus(AlarmPlanner.WINDOW).plus(Duration.ofDays(28)), today.minusDays(1), today.plusDays(8))
-            val tasks = database.taskDao().alarmCandidates(accountId, today.minusDays(1), today.plusDays(8))
-            val candidates = events.map {
-                Candidate(EVENT, it.localId, AlarmPlanner.eventTrigger(it, alarms[EVENT to it.localId], defaults, zone,
-                    seriesOff = it.recurringEventId in seriesOff), it.startAt)
-            } + tasks.map {
-                Candidate(TASK, it.localId, AlarmPlanner.taskTrigger(it, alarms[TASK to it.localId], zone), null)
+    /**
+     * Every connected account at once (Sprint 2): the 50 nearest alarms of all accounts together,
+     * and only alarms that left that set are cancelled, whichever account they belong to.
+     */
+    suspend fun rescheduleAll(accountIds: List<String>, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()) =
+        mutex.withLock {
+            if (accountIds.isEmpty()) return@withLock cancelAll()
+            val today = now.atZone(zone).toLocalDate()
+            val alarms = mutableMapOf<Candidate.Key, AlarmEntity>()
+            val candidates = mutableListOf<Candidate>()
+            for (accountId in accountIds) {
+                val defaults = database.syncMetaDao().value(accountId, "$accountId:calendar:primary:defaultReminders")
+                    ?.let { runCatching { Json.decodeFromString(ListSerializer(Int.serializer()), it) }.getOrNull() }.orEmpty()
+                database.alarmDao().all(accountId).forEach { alarms[Candidate.Key(accountId, it.itemType, it.itemLocalId, it.slot)] = it }
+                val seriesPrefix = "$accountId:${AlarmPlanner.SERIES_OFF_PREFIX}"
+                val seriesOff = database.syncMetaDao().keysLike(accountId, "$seriesPrefix%").map { it.removePrefix(seriesPrefix) }.toSet()
+
+                // Google reminders go up to 4 weeks before the start, so look that far for events.
+                val events = database.eventDao().alarmCandidates(accountId, now.minus(Duration.ofDays(1)),
+                    now.plus(AlarmPlanner.WINDOW).plus(Duration.ofDays(28)), today.minusDays(1), today.plusDays(8))
+                val tasks = database.taskDao().alarmCandidates(accountId, today.minusDays(1), today.plusDays(8))
+                events.forEach { event ->
+                    // The user's choice lives in slot 0; each reminder gets its own row (snooze, dismissal).
+                    val triggers = AlarmPlanner.eventTriggers(event, alarms[Candidate.Key(accountId, EVENT, event.localId, 0)],
+                        defaults, zone, seriesOff = event.recurringEventId in seriesOff)
+                    triggers.forEachIndexed { slot, raw ->
+                        candidates += Candidate(accountId, EVENT, event.localId, slot, raw, event.startAt, last = slot == triggers.lastIndex)
+                    }
+                }
+                tasks.forEach {
+                    candidates += Candidate(accountId, TASK, it.localId, 0,
+                        AlarmPlanner.taskTrigger(it, alarms[Candidate.Key(accountId, TASK, it.localId, 0)], zone), null)
+                }
             }
 
             val desired = mutableListOf<Pair<Candidate, Instant>>()
             for (candidate in candidates) {
-                val alarm = alarms[candidate.itemType to candidate.localId]
+                val alarm = alarms[candidate.key]
                 val trigger = AlarmPlanner.effectiveTrigger(candidate.raw, alarm, now)
                 if (AlarmPlanner.shouldSchedule(trigger, alarm, now)) {
                     desired += candidate to trigger!!
-                } else if (AlarmPlanner.isLateNotice(trigger, alarm, candidate.eventStart, now)) {
-                    val row = rowFor(accountId, candidate, alarm)
+                } else if (candidate.last && AlarmPlanner.isLateNotice(trigger, alarm, candidate.eventStart, now)) {
+                    // Earlier reminders that passed are skipped silently; one notice per event at most.
+                    val row = rowFor(candidate, alarm)
                     database.alarmDao().upsert(row.copy(dismissedTriggerAt = trigger, triggerAt = trigger))
                     notices.late(row.id, candidate.itemType, candidate.localId)
                 }
@@ -82,7 +112,7 @@ class AlarmScheduler @Inject constructor(
             val keptIds = mutableSetOf<Int>()
             database.withTransaction {
                 for ((candidate, trigger) in keep) {
-                    val current = rowFor(accountId, candidate, alarms[candidate.itemType to candidate.localId])
+                    val current = rowFor(candidate, alarms[candidate.key])
                     keptIds += current.id
                     if (current.scheduled && current.triggerAt == trigger) continue
                     val ok = clock.schedule(current.id, trigger, candidate.itemType, candidate.localId)
@@ -121,12 +151,14 @@ class AlarmScheduler @Inject constructor(
     }
 
     /** Existing row, or a new one: its autoincrement id is the PendingIntent requestCode. */
-    private suspend fun rowFor(accountId: String, candidate: Candidate, existing: AlarmEntity?): AlarmEntity {
+    private suspend fun rowFor(candidate: Candidate, existing: AlarmEntity?): AlarmEntity {
         existing?.let { return database.alarmDao().byId(it.id) ?: it }
-        val id = database.alarmDao().upsert(AlarmEntity(accountId = accountId, itemType = candidate.itemType,
-            itemLocalId = candidate.localId, mode = AlarmMode.AUTO))
+        val id = database.alarmDao().upsert(AlarmEntity(accountId = candidate.accountId, itemType = candidate.itemType,
+            itemLocalId = candidate.localId, slot = candidate.slot, mode = AlarmMode.AUTO))
         return database.alarmDao().byId(id.toInt())!!
     }
+
+    private val Candidate.key get() = Candidate.Key(accountId, itemType, localId, slot)
 
     private companion object {
         const val EVENT = "EVENT"

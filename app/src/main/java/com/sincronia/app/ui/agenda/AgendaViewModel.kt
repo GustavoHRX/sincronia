@@ -28,6 +28,8 @@ data class AgendaUiState(
     val weekEvents: List<EventEntity> = emptyList(),
     val weekTasks: List<TaskEntity> = emptyList(),
     val loading: Boolean = true,
+    /** ARGB per account (Sprint 2). */
+    val colors: Map<String, Long> = emptyMap(),
 )
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -39,7 +41,7 @@ class AgendaViewModel @Inject constructor(
     private val edits: EditRepository,
 ) : ViewModel() {
     private val selected = MutableStateFlow(LocalDate.now())
-    private val selection = combine(activeAccount.id, selected) { accountId, date -> accountId to date }
+    private val selection = combine(activeAccount.ids, selected) { accountIds, date -> accountIds to date }
     private val dayEvents = selection.flatMapLatest { (account, date) -> events.day(account, date) }
     private val dayTasks = selection.flatMapLatest { (account, date) -> tasks.day(account, date) }
     private val weekEvents = selection.flatMapLatest { (account, date) ->
@@ -48,8 +50,9 @@ class AgendaViewModel @Inject constructor(
     private val weekTasks = selection.flatMapLatest { (account, date) ->
         tasks.week(account, date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
     }
-    val uiState: StateFlow<AgendaUiState> = combine(selected, dayEvents, dayTasks, weekEvents, weekTasks) { date, e, t, week, weekTasks ->
-        AgendaUiState(date, e, t, week, weekTasks, loading = false)
+    private val week = combine(weekEvents, weekTasks) { e, t -> e to t }
+    val uiState: StateFlow<AgendaUiState> = combine(selected, dayEvents, dayTasks, week, activeAccount.colors) { date, e, t, (weekE, weekT), colors ->
+        AgendaUiState(date, e, t, weekE, weekT, loading = false, colors = colors)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AgendaUiState())
 
     fun select(date: LocalDate) { selected.value = date }

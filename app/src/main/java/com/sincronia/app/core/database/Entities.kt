@@ -1,5 +1,6 @@
 package com.sincronia.app.core.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -91,13 +92,18 @@ data class TaskListEntity(
 
 @Entity(
     tableName = "alarms",
-    indices = [Index(value = ["accountId", "itemType", "itemLocalId"], unique = true), Index("triggerAt")],
+    indices = [Index(value = ["accountId", "itemType", "itemLocalId", "slot"], unique = true), Index("triggerAt")],
 )
 data class AlarmEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val accountId: String,
     val itemType: String,
     val itemLocalId: String,
+    /**
+     * One row per alarm of the item. Slot 0 holds the user's choice (mode, offset, time) and the
+     * first alarm; slots 1 to 4 are the other reminders of an AUTO event, nearest to the start last.
+     */
+    @ColumnInfo(defaultValue = "0") val slot: Int = 0,
     val mode: String = "OFF",
     val offsetMinutes: Int? = null,
     val localTime: LocalTime? = null,

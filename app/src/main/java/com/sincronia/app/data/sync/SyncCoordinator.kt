@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import com.sincronia.app.core.alarm.AlarmScheduler
 import com.sincronia.app.core.auth.AccountStore
 import com.sincronia.app.core.auth.AuthState
+import com.sincronia.app.core.auth.GoogleAccount
 import com.sincronia.app.core.auth.AuthorizationOutcome
 import com.sincronia.app.core.auth.GoogleAuthManager
 import com.sincronia.app.core.database.AppDatabase
@@ -59,17 +60,36 @@ class SyncCoordinator @Inject constructor(
         } finally {
             // 4. Recalculate and reschedule the alarms (spec 7.4), also after a failed download.
             withContext(NonCancellable) {
-                alarms.rescheduleAll(if (demo) "demo" else accounts.current()?.accountId)
+                alarms.rescheduleAll(if (demo) listOf("demo") else accounts.all().map { it.accountId })
             }
         }
     }
 
-    /** True when the download reached Google. */
+    /**
+     * True when the download of at least one account reached Google. Every connected account is
+     * synced in turn (Sprint 2); one account needing consent or failing does not stop the others.
+     */
     private suspend fun runGoogle(): Boolean {
-        val account = accounts.current() ?: return false
-        return when (auth.authorize()) {
+        var synced = false
+        var failure: Exception? = null
+        for (account in accounts.all()) {
+            try {
+                if (runAccount(account)) synced = true
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                logger.w(TAG, "Sync of slot ${account.slot} failed", error)
+                failure = error
+            }
+        }
+        failure?.let { throw it }
+        return synced
+    }
+
+    private suspend fun runAccount(account: GoogleAccount): Boolean {
+        return when (auth.authorize(account.accountId)) {
             is AuthorizationOutcome.Authorized -> {
-                notifier.cancelReconnect()
+                if (accounts.all().none { it.authState == AuthState.NEEDS_REAUTH }) notifier.cancelReconnect()
                 outbox.process(account.accountId)
                 googleSync.download(account.accountId, LocalDate.now(), ZoneId.systemDefault())
                 // Edits made during the download go up before the worker ends (spec 7.2).
@@ -79,8 +99,8 @@ class SyncCoordinator @Inject constructor(
             // Spec 6.4, step 6: keep everything, pause the sync; Today shows the banner, plus one notification.
             is AuthorizationOutcome.NeedsConsent -> {
                 if (account.authState != AuthState.NEEDS_REAUTH) notifier.reconnect()
-                accounts.setAuthState(AuthState.NEEDS_REAUTH)
-                logger.w(TAG, "Consent needed, sync paused")
+                accounts.setAuthState(AuthState.NEEDS_REAUTH, account.accountId)
+                logger.w(TAG, "Consent needed for slot ${account.slot}, sync paused")
                 false
             }
             is AuthorizationOutcome.MissingScopes -> { logger.w(TAG, "Scopes missing, sync skipped"); false }

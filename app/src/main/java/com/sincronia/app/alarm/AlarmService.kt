@@ -114,7 +114,7 @@ class AlarmService : Service() {
             } else if (snooze && current != null) {
                 // The test alarm has no row; snoozing it simply ends it.
             }
-            scheduler.rescheduleAll(account.current())
+            scheduler.rescheduleAll(account.all())
             stopForegroundAndSelf()
         }
     }

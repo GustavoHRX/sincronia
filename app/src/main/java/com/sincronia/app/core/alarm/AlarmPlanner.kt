@@ -26,42 +26,52 @@ object AlarmPlanner {
     const val MAX_SCHEDULED = 50
 
     /**
-     * Raw alarm instant of an event, before snooze, dismissal and the 7-day window.
+     * Raw alarm instants of an event, before snooze, dismissal and the 7-day window, earliest first.
+     * AUTO rings at every Google reminder (up to 5); OFFSET and TIME ring once.
      * [alarm] null means the default AUTO mode. [defaultReminders] = popup minutes of the calendar.
      */
+    fun eventTriggers(
+        event: EventEntity,
+        alarm: AlarmEntity?,
+        defaultReminders: List<Int>,
+        zone: ZoneId,
+        seriesOff: Boolean = false,
+    ): List<Instant> {
+        if (event.deleted) return emptyList()
+        val mode = alarm?.mode ?: AlarmMode.AUTO
+        // "Desligar alarme da série inteira": silences every occurrence still on AUTO; an
+        // occurrence with its own choice (OFFSET or TIME) keeps ringing.
+        if (seriesOff && mode == AlarmMode.AUTO) return emptyList()
+        return when (mode) {
+            AlarmMode.OFF -> emptyList()
+            AlarmMode.TIME -> {
+                val time = alarm?.localTime ?: return emptyList()
+                val day = event.startDate ?: event.startAt?.atZone(zone)?.toLocalDate() ?: return emptyList()
+                listOf(day.atTime(time).atZone(zone).toInstant())
+            }
+            AlarmMode.OFFSET -> {
+                val start = event.startAt?.takeUnless { event.allDay } ?: return emptyList()
+                listOf(start.minus(Duration.ofMinutes((alarm?.offsetMinutes ?: 0).toLong())))
+            }
+            else -> {
+                // No automatic alarm: all-day, special types, declined invitations and cancelled events.
+                if (event.allDay || event.eventType != "default" || event.status == "cancelled" ||
+                    event.selfResponseStatus == "declined") return emptyList()
+                val start = event.startAt ?: return emptyList()
+                val minutes = if (event.reminderUseDefault) defaultReminders else event.reminderMinutes
+                ReminderOffset.normalize(minutes).sortedDescending().map { start.minus(Duration.ofMinutes(it.toLong())) }
+            }
+        }
+    }
+
+    /** Earliest alarm of an event (the first one to ring), or null when it has none. */
     fun eventTrigger(
         event: EventEntity,
         alarm: AlarmEntity?,
         defaultReminders: List<Int>,
         zone: ZoneId,
         seriesOff: Boolean = false,
-    ): Instant? {
-        if (event.deleted) return null
-        val mode = alarm?.mode ?: AlarmMode.AUTO
-        // "Desligar alarme da série inteira": silences every occurrence still on AUTO; an
-        // occurrence with its own choice (OFFSET or TIME) keeps ringing.
-        if (seriesOff && mode == AlarmMode.AUTO) return null
-        return when (mode) {
-            AlarmMode.OFF -> null
-            AlarmMode.TIME -> {
-                val time = alarm?.localTime ?: return null
-                val day = event.startDate ?: event.startAt?.atZone(zone)?.toLocalDate() ?: return null
-                day.atTime(time).atZone(zone).toInstant()
-            }
-            AlarmMode.OFFSET -> {
-                val start = event.startAt?.takeUnless { event.allDay } ?: return null
-                start.minus(Duration.ofMinutes((alarm?.offsetMinutes ?: 0).toLong()))
-            }
-            else -> {
-                // No automatic alarm: all-day, special types, declined invitations and cancelled events.
-                if (event.allDay || event.eventType != "default" || event.status == "cancelled" ||
-                    event.selfResponseStatus == "declined") return null
-                val start = event.startAt ?: return null
-                val minutes = if (event.reminderUseDefault) defaultReminders.maxOrNull() else event.reminderMinutes.maxOrNull()
-                minutes?.let { start.minus(Duration.ofMinutes(it.toLong())) }
-            }
-        }
-    }
+    ): Instant? = eventTriggers(event, alarm, defaultReminders, zone, seriesOff).firstOrNull()
 
     /** Tasks ring only with a date and a TIME alarm; completed or deleted tasks never ring. */
     fun taskTrigger(task: TaskEntity, alarm: AlarmEntity?, zone: ZoneId): Instant? {

@@ -2,7 +2,7 @@ package com.sincronia.app.data.tasks
 
 import com.sincronia.app.core.database.TaskEntity
 import com.sincronia.app.core.database.TaskListEntity
-import com.sincronia.app.core.network.TasksApi
+import com.sincronia.app.core.network.GoogleApiProvider
 import com.sincronia.app.core.network.withGoogleRetry
 import com.sincronia.app.data.GoogleMappers
 import com.sincronia.app.core.alarm.TaskTimeMark
@@ -20,19 +20,19 @@ data class TaskDownload(
     val times: Map<String, LocalTime> = emptyMap(),
 )
 
-class GoogleTaskSource @Inject constructor(private val api: TasksApi) {
+class GoogleTaskSource @Inject constructor(private val apis: GoogleApiProvider) {
     /** Complete listing (all pages), with the default list marked. */
     suspend fun lists(accountId: String): List<TaskListEntity> {
         val dtos = mutableListOf<com.sincronia.app.core.network.TaskListDto>()
         var pageToken: String? = null
         do {
             val token = pageToken
-            val page = withGoogleRetry { api.lists(token) }
+            val page = withGoogleRetry { apis.tasks(accountId).lists(token) }
             dtos += page.items
             pageToken = page.nextPageToken
         } while (pageToken != null)
         // If @default fails, the first list returned is the default (spec 7.2).
-        val defaultId = runCatching { withGoogleRetry { api.defaultList() }.id }.getOrNull() ?: dtos.firstOrNull()?.id
+        val defaultId = runCatching { withGoogleRetry { apis.tasks(accountId).defaultList() }.id }.getOrNull() ?: dtos.firstOrNull()?.id
         return dtos.map { GoogleMappers.taskList(it, accountId, isDefault = it.id == defaultId) }
     }
 
@@ -45,7 +45,7 @@ class GoogleTaskSource @Inject constructor(private val api: TasksApi) {
         var pageToken: String? = null
         do {
             val token = pageToken
-            val page = withGoogleRetry { api.tasks(listId, updatedMin?.toString(), token) }
+            val page = withGoogleRetry { apis.tasks(accountId).tasks(listId, updatedMin?.toString(), token) }
             for (dto in page.items) {
                 dto.updated?.let(GoogleMappers::instant)?.let { if (maxUpdated == null || it > maxUpdated) maxUpdated = it }
                 if (dto.deleted) deleted += dto.id else tasks += GoogleMappers.task(dto, accountId, listId)

@@ -1,6 +1,9 @@
 package com.sincronia.app.ui.settings
 
+import android.app.Activity
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -9,7 +12,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import com.sincronia.app.alarm.AndroidAlarmClock
 import com.sincronia.app.core.alarm.AlarmScheduler
+import com.sincronia.app.core.auth.AccountSlots
 import com.sincronia.app.core.auth.AccountStore
+import com.sincronia.app.core.auth.AuthorizationOutcome
+import com.sincronia.app.core.auth.GoogleAuthManager
+import com.sincronia.app.core.auth.SignInResult
 import com.sincronia.app.core.auth.AuthState
 import com.sincronia.app.core.log.AppLogger
 import com.sincronia.app.core.log.DiagnosticsExporter
@@ -35,6 +42,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,6 +54,18 @@ data class AccountUi(
     val needsReauth: Boolean = false,
 )
 
+/** One connected account in Ajustes; [color] is the ARGB of its fixed slot. */
+data class ConnectedAccountUi(val accountId: String, val slot: Int, val email: String, val name: String?, val color: Long, val needsReauth: Boolean)
+
+enum class AddAccountMessage { NONE, CANCELLED, NO_ACCOUNT, TOO_MANY, MISSING_SCOPES, FAILED, ADDED }
+
+/** "Adicionar conta Google" (Sprint 2): [consent] is opened by the screen, like in the onboarding. */
+data class AddAccountState(
+    val busy: Boolean = false,
+    val consent: PendingIntent? = null,
+    val message: AddAccountMessage = AddAccountMessage.NONE,
+)
+
 data class SettingsUiState(
     val account: AccountUi = AccountUi(),
     val settings: AppSettings = AppSettings(),
@@ -54,6 +74,8 @@ data class SettingsUiState(
     val syncState: WorkInfo.State? = null,
     val disconnecting: Boolean = false,
     val exporting: Boolean = false,
+    val accounts: List<ConnectedAccountUi> = emptyList(),
+    val addAccount: AddAccountState = AddAccountState(),
 )
 
 @HiltViewModel
@@ -68,7 +90,12 @@ class SettingsViewModel @Inject constructor(
     private val clock: AndroidAlarmClock,
     private val diagnostics: DiagnosticsExporter,
     private val logger: AppLogger,
+    private val auth: GoogleAuthManager,
 ) : ViewModel() {
+    private val addAccount = MutableStateFlow(AddAccountState())
+    private val connected = accounts.accounts.map { list ->
+        list.map { ConnectedAccountUi(it.accountId, it.slot, it.email, it.displayName, AccountSlots.color(it.slot), it.authState == AuthState.NEEDS_REAUTH) }
+    }
     private val disconnecting = MutableStateFlow(false)
     private val exporting = MutableStateFlow(false)
     private val shareChannel = Channel<Uri>(Channel.BUFFERED)
@@ -85,10 +112,46 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.settings,
         settingsRepository.lastSyncAt,
         SyncScheduler.manualSyncState(context),
-        combine(disconnecting, exporting) { d, e -> d to e },
-    ) { account, settings, lastSync, syncState, (busy, exportBusy) ->
-        SettingsUiState(account, settings, lastSync, syncState, busy, exportBusy)
+        combine(disconnecting, exporting, connected, addAccount) { d, e, list, add -> Busy(d, e, list, add) },
+    ) { account, settings, lastSync, syncState, busy ->
+        SettingsUiState(account, settings, lastSync, syncState, busy.disconnecting, busy.exporting, busy.accounts, busy.add)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+
+    private data class Busy(val disconnecting: Boolean, val exporting: Boolean, val accounts: List<ConnectedAccountUi>, val add: AddAccountState)
+
+    /** Sign in with one more Google account (up to 3), then authorize it. */
+    fun addAccount(activity: Activity) {
+        if (addAccount.value.busy) return
+        addAccount.value = AddAccountState(busy = true)
+        viewModelScope.launch {
+            when (val result = auth.signIn(activity)) {
+                is SignInResult.Success -> applyAuthorization(auth.authorize(result.accountId))
+                SignInResult.TooManyAccounts -> addAccount.value = AddAccountState(message = AddAccountMessage.TOO_MANY)
+                SignInResult.Cancelled -> addAccount.value = AddAccountState(message = AddAccountMessage.CANCELLED)
+                SignInResult.NoGoogleAccount -> addAccount.value = AddAccountState(message = AddAccountMessage.NO_ACCOUNT)
+                SignInResult.Failed -> addAccount.value = AddAccountState(message = AddAccountMessage.FAILED)
+            }
+        }
+    }
+
+    fun addAccountConsentLaunched() = addAccount.update { it.copy(consent = null) }
+
+    fun onAddAccountConsent(data: Intent?) {
+        viewModelScope.launch { applyAuthorization(auth.onConsentResult(data)) }
+    }
+
+    private fun applyAuthorization(outcome: AuthorizationOutcome) {
+        addAccount.value = when (outcome) {
+            is AuthorizationOutcome.Authorized -> {
+                SyncScheduler.enqueue(context)
+                logger.i(TAG, "Account added")
+                AddAccountState(message = AddAccountMessage.ADDED)
+            }
+            is AuthorizationOutcome.NeedsConsent -> AddAccountState(busy = true, consent = outcome.pendingIntent)
+            is AuthorizationOutcome.MissingScopes -> AddAccountState(message = AddAccountMessage.MISSING_SCOPES)
+            AuthorizationOutcome.SignedOut, AuthorizationOutcome.Failed -> AddAccountState(message = AddAccountMessage.FAILED)
+        }
+    }
 
     /** Google profile photo, loaded once per URL; null shows the initial instead. */
     val photo: StateFlow<Bitmap?> = accounts.account.map { it?.photoUrl }.distinctUntilChanged().map { url ->
@@ -129,7 +192,7 @@ class SettingsViewModel @Inject constructor(
     private fun save(rescheduleAlarms: Boolean = false, change: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
             settingsRepository.update(change)
-            if (rescheduleAlarms) alarms.rescheduleAll(activeAccount.current())
+            if (rescheduleAlarms) alarms.rescheduleAll(activeAccount.all())
         }
     }
 
@@ -153,12 +216,13 @@ class SettingsViewModel @Inject constructor(
     /** Debug "Testar alarme em 10 s" (spec 8, M5). */
     fun testAlarm(): Boolean = clock.scheduleTest()
 
-    fun disconnect() {
+    /** [accountId] null = everything (demo or the old single button); otherwise only that account (Sprint 2). */
+    fun disconnect(accountId: String? = null) {
         if (disconnecting.value) return
         disconnecting.value = true
         viewModelScope.launch {
             try {
-                session.disconnect()
+                if (accountId == null) session.disconnect() else session.disconnect(accountId)
             } finally {
                 disconnecting.value = false
             }

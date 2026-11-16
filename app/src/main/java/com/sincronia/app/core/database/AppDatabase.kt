@@ -7,7 +7,7 @@ import androidx.room.TypeConverters
 @Database(
     entities = [EventEntity::class, TaskEntity::class, TaskListEntity::class, AlarmEntity::class,
         OutboxEntity::class, SyncMetaEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(DatabaseConverters::class)

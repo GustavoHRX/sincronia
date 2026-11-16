@@ -80,4 +80,15 @@ class AlarmPlannerTest {
         assertEquals(start.minusSeconds(300),
             AlarmPlanner.eventTrigger(occurrence, alarm(AlarmMode.OFFSET, 5), listOf(10), zone, seriesOff = true))
     }
+
+    @Test fun `AUTO gives one trigger per reminder, earliest first, within Google limits`() {
+        val own = event.copy(reminderUseDefault = false, reminderMinutes = listOf(120, 1440, 120, 10))
+        assertEquals(listOf(start.minusSeconds(1440 * 60), start.minusSeconds(120 * 60), start.minusSeconds(600)),
+            AlarmPlanner.eventTriggers(own, null, emptyList(), zone))
+        val many = event.copy(reminderUseDefault = false, reminderMinutes = listOf(1, 2, 3, 4, 5, 6, 50000))
+        assertEquals(5, AlarmPlanner.eventTriggers(many, null, emptyList(), zone).size)
+        // OFFSET stays a single alarm, now with any lead time up to 4 weeks.
+        assertEquals(listOf(start.minusSeconds(40320 * 60)),
+            AlarmPlanner.eventTriggers(own, alarm(AlarmMode.OFFSET, 40320), emptyList(), zone))
+    }
 }

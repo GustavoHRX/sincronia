@@ -10,6 +10,7 @@ import com.sincronia.app.core.database.TaskEntity
 import com.sincronia.app.core.log.AppLogger
 import com.sincronia.app.core.network.AccessTokenProvider
 import com.sincronia.app.core.network.CalendarApi
+import com.sincronia.app.core.network.FixedApis
 import com.sincronia.app.core.network.GoogleHttp
 import com.sincronia.app.core.network.TasksApi
 import com.sincronia.app.data.edit.EditRepository
@@ -67,7 +68,7 @@ class OutboxProcessorTest {
         val retrofit = GoogleHttp.retrofit(GoogleHttp.client(tokens), server.url("/").toString())
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
-        processor = OutboxProcessor(db, retrofit.create(CalendarApi::class.java), retrofit.create(TasksApi::class.java),
+        processor = OutboxProcessor(db, FixedApis(retrofit.create(CalendarApi::class.java), retrofit.create(TasksApi::class.java)),
             AppLogger(context))
         edits = EditRepository(db, Outbox(db)) {}
     }

@@ -38,8 +38,9 @@ class OnboardingViewModel @Inject constructor(
     fun signIn(activity: Activity) {
         _state.update { it.copy(busy = true, message = OnboardingMessage.NONE) }
         viewModelScope.launch {
-            when (auth.signIn(activity)) {
-                SignInResult.Success -> apply(auth.authorize())
+            when (val result = auth.signIn(activity)) {
+                is SignInResult.Success -> apply(auth.authorize(result.accountId))
+                SignInResult.TooManyAccounts -> finish(OnboardingMessage.FAILED)
                 SignInResult.Cancelled -> finish(OnboardingMessage.CANCELLED)
                 SignInResult.NoGoogleAccount -> finish(OnboardingMessage.NO_ACCOUNT)
                 SignInResult.Failed -> finish(OnboardingMessage.FAILED)

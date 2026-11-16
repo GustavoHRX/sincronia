@@ -1,6 +1,11 @@
 package com.sincronia.app.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,11 +45,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.sincronia.app.R
 import com.sincronia.app.core.alarm.AlarmMode
+import com.sincronia.app.core.alarm.OffsetUnit
+import com.sincronia.app.core.alarm.ReminderOffset
 import com.sincronia.app.data.edit.ItemType
 import com.sincronia.app.data.edit.ReadOnlyReason
 import java.time.Instant
@@ -55,7 +65,6 @@ import java.util.Locale
 
 private val dateLabel = DateTimeFormatter.ofPattern("EEE, d 'de' MMM 'de' yyyy", Locale.forLanguageTag("pt-BR"))
 private val timeLabel = DateTimeFormatter.ofPattern("HH:mm")
-private val reminderMinutes = listOf(5, 10, 15, 30, 60)
 
 @Composable
 fun EditorScreen(onClose: () -> Unit, viewModel: EditorViewModel = hiltViewModel()) {
@@ -99,6 +108,7 @@ fun EditorScreen(onClose: () -> Unit, viewModel: EditorViewModel = hiltViewModel
             }
         }
 
+        if (state.accounts.isNotEmpty()) AccountField(state, editable, viewModel::selectAccount)
         OutlinedTextField(state.title, { v -> viewModel.edit { it.copy(title = v) } }, Modifier.fillMaxWidth(),
             enabled = editable, label = { Text(stringResource(R.string.editor_title)) }, singleLine = true)
 
@@ -122,7 +132,7 @@ fun EditorScreen(onClose: () -> Unit, viewModel: EditorViewModel = hiltViewModel
                     }
                 }
             }
-            ReminderField(state.reminder, editable) { r -> viewModel.edit { it.copy(reminder = r) } }
+            RemindersField(state, editable, viewModel)
             EventAlarmField(state, !state.busy, viewModel)
             OutlinedTextField(state.location, { v -> viewModel.edit { it.copy(location = v) } }, Modifier.fillMaxWidth(),
                 enabled = editable, label = { Text(stringResource(R.string.editor_location)) }, singleLine = true)
@@ -222,41 +232,127 @@ private fun TimeField(label: String, time: LocalTime, enabled: Boolean, modifier
     }
 }
 
+/** Google reminders of the event: the calendar default or up to 5 own ones, each 0 to 4 weeks before. */
 @Composable
-private fun ReminderField(reminder: Reminder, enabled: Boolean, onPick: (Reminder) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val options = buildList {
-        add(Reminder(true))
-        add(Reminder(false, null))
-        (reminderMinutes + listOfNotNull(reminder.minutes)).distinct().sorted().forEach { add(Reminder(false, it)) }
-    }
-    Box {
-        OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-            Text("${stringResource(R.string.editor_reminder)}: ${reminderLabel(reminder)}")
+private fun RemindersField(state: EditorState, enabled: Boolean, viewModel: EditorViewModel) {
+    // null = closed; -1 = adding; otherwise the index being edited.
+    var editing by remember { mutableStateOf<Int?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.editor_reminders), style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.editor_reminder_default))
+                if (state.defaultReminders.isNotEmpty()) {
+                    Text(state.defaultReminders.map { offsetLabel(it) }.joinToString(", "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Switch(state.reminderUseDefault, viewModel::setReminderUseDefault, enabled = enabled)
         }
-        DropdownMenu(open, { open = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(text = { Text(reminderLabel(option)) }, onClick = { onPick(option); open = false })
+        if (!state.reminderUseDefault) {
+            if (state.reminders.isEmpty()) {
+                Text(stringResource(R.string.editor_reminder_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            state.reminders.forEachIndexed { index, minutes ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { editing = index }, enabled = enabled, modifier = Modifier.weight(1f)) {
+                        Text(offsetLabel(minutes))
+                    }
+                    TextButton(onClick = { viewModel.removeReminder(index) }, enabled = enabled) {
+                        Text(stringResource(R.string.editor_reminder_remove))
+                    }
+                }
+            }
+            val full = state.reminders.size >= ReminderOffset.MAX_REMINDERS
+            TextButton(onClick = { editing = -1 }, enabled = enabled && !full) {
+                Text(stringResource(R.string.editor_reminder_add))
+            }
+            if (full) {
+                Text(stringResource(R.string.editor_reminder_max),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
+    editing?.let { index ->
+        val others = state.reminders.filterIndexed { i, _ -> i != index }
+        OffsetDialog(initial = state.reminders.getOrNull(index) ?: 60, taken = others,
+            onDismiss = { editing = null },
+            onConfirm = { minutes -> viewModel.putReminder(index.takeIf { it >= 0 }, minutes); editing = null })
+    }
 }
 
+/** "Quanto tempo antes": amount + unit, 0 to 4 weeks (Google's limit), with the limit explained. */
 @Composable
-private fun reminderLabel(reminder: Reminder): String = when {
-    reminder.useDefault -> stringResource(R.string.editor_reminder_default)
-    reminder.minutes == null -> stringResource(R.string.editor_reminder_none)
-    else -> stringResource(R.string.editor_reminder_minutes, reminder.minutes)
+private fun OffsetDialog(initial: Int, taken: List<Int> = emptyList(), onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    val start = remember(initial) { ReminderOffset.split(initial) }
+    var amount by remember { mutableStateOf(start.amount.toString()) }
+    var unit by remember { mutableStateOf(start.unit) }
+    val minutes = ReminderOffset.parse(amount, unit)
+    val repeated = minutes != null && minutes in taken
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.editor_offset_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(amount, { v -> amount = v.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.editor_offset_amount)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = minutes == null || repeated)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    OffsetUnit.entries.forEachIndexed { index, option ->
+                        SegmentedButton(selected = unit == option, onClick = { unit = option },
+                            shape = SegmentedButtonDefaults.itemShape(index, OffsetUnit.entries.size)) {
+                            Text(stringResource(unitLabel(option)), maxLines = 1)
+                        }
+                    }
+                }
+                Text(stringResource(when {
+                    repeated -> R.string.editor_offset_repeated
+                    minutes == null && amount.isNotBlank() -> R.string.editor_offset_too_long
+                    else -> R.string.editor_offset_limit
+                }), style = MaterialTheme.typography.bodySmall,
+                    color = if (minutes == null || repeated) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { minutes?.let(onConfirm) }, enabled = minutes != null && !repeated) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
+}
+
+private fun unitLabel(unit: OffsetUnit): Int = when (unit) {
+    OffsetUnit.MINUTES -> R.string.unit_minutes
+    OffsetUnit.HOURS -> R.string.unit_hours
+    OffsetUnit.DAYS -> R.string.unit_days
+    OffsetUnit.WEEKS -> R.string.unit_weeks
+}
+
+/** 1440 -> "1 dia antes", 120 -> "2 h antes", 0 -> "Na hora do início". */
+@Composable
+private fun offsetLabel(minutes: Int): String {
+    val offset = ReminderOffset.split(minutes)
+    if (offset.amount == 0) return stringResource(R.string.editor_alarm_at_start)
+    return when (offset.unit) {
+        OffsetUnit.MINUTES -> stringResource(R.string.editor_reminder_minutes, offset.amount)
+        OffsetUnit.HOURS -> stringResource(R.string.editor_reminder_hours, offset.amount)
+        OffsetUnit.DAYS -> pluralStringResource(R.plurals.editor_reminder_days, offset.amount, offset.amount)
+        OffsetUnit.WEEKS -> pluralStringResource(R.plurals.editor_reminder_weeks, offset.amount, offset.amount)
+    }
 }
 
 /** Local alarm of an event; editable even when the event itself is read-only. */
 @Composable
 private fun EventAlarmField(state: EditorState, enabled: Boolean, viewModel: EditorViewModel) {
     var open by remember { mutableStateOf(false) }
+    var custom by remember { mutableStateOf(false) }
     val options: List<Pair<String, Int?>> = if (state.allDay) {
         listOf(AlarmMode.OFF to null, AlarmMode.TIME to null)
     } else {
-        listOf(AlarmMode.AUTO to null, AlarmMode.OFF to null) + listOf(0, 5, 10, 15, 30, 60).map { AlarmMode.OFFSET to it }
+        val presets = listOf(0, 5, 10, 15, 30, 60)
+        val own = state.alarmOffset.takeIf { state.alarmMode == AlarmMode.OFFSET && it !in presets }
+        listOf(AlarmMode.AUTO to null, AlarmMode.OFF to null) +
+            (presets + listOfNotNull(own)).sorted().map { AlarmMode.OFFSET to it }
     }
     val current = if (state.allDay && state.alarmMode != AlarmMode.TIME) AlarmMode.OFF else state.alarmMode
     Box {
@@ -270,7 +366,19 @@ private fun EventAlarmField(state: EditorState, enabled: Boolean, viewModel: Edi
                     open = false
                 })
             }
+            if (!state.allDay) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.editor_alarm_custom)) }, onClick = {
+                    open = false
+                    custom = true
+                })
+            }
         }
+    }
+    if (custom) {
+        OffsetDialog(initial = state.alarmOffset, onDismiss = { custom = false }, onConfirm = { minutes ->
+            viewModel.edit { it.copy(alarmMode = AlarmMode.OFFSET, alarmOffset = minutes) }
+            custom = false
+        })
     }
     if (current == AlarmMode.TIME) {
         TimeField(stringResource(R.string.editor_alarm_at), state.alarmTime, enabled, Modifier.fillMaxWidth()) { t ->
@@ -294,7 +402,7 @@ private fun alarmLabel(mode: String, minutes: Int): String = when (mode) {
     AlarmMode.AUTO -> stringResource(R.string.editor_alarm_auto)
     AlarmMode.OFF -> stringResource(R.string.editor_alarm_off)
     AlarmMode.TIME -> stringResource(R.string.editor_alarm_time)
-    else -> if (minutes == 0) stringResource(R.string.editor_alarm_at_start) else stringResource(R.string.editor_reminder_minutes, minutes)
+    else -> offsetLabel(minutes)
 }
 
 @Composable
@@ -311,4 +419,28 @@ private fun ListField(state: EditorState, enabled: Boolean, onPick: (String) -> 
             }
         }
     }
+}
+
+/** Sprint 2: which account a new item goes to, with the color of each account. */
+@Composable
+private fun AccountField(state: EditorState, enabled: Boolean, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val current = state.accounts.firstOrNull { it.accountId == state.accountId } ?: state.accounts.first()
+    Box {
+        OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            AccountDot(current.color)
+            Text("${stringResource(R.string.editor_account)}: ${current.label}", Modifier.padding(start = 8.dp))
+        }
+        DropdownMenu(open, { open = false }) {
+            state.accounts.forEach { option ->
+                DropdownMenuItem(text = { Text(option.label) }, leadingIcon = { AccountDot(option.color) },
+                    onClick = { onPick(option.accountId); open = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountDot(argb: Long) {
+    Box(Modifier.size(12.dp).clip(CircleShape).background(Color(argb)))
 }

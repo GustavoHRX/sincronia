@@ -32,7 +32,10 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 sealed interface SignInResult {
-    data object Success : SignInResult
+    /** [slot] = fixed place of the account (1 to 3), which gives its color. */
+    data class Success(val accountId: String, val slot: Int) : SignInResult
+    /** Already [AccountSlots.MAX] other accounts connected (Sprint 2). */
+    data object TooManyAccounts : SignInResult
     data object Cancelled : SignInResult
     data object NoGoogleAccount : SignInResult
     data object Failed : SignInResult
@@ -56,9 +59,15 @@ class GoogleAuthManager @Inject constructor(
 ) : AccessTokenProvider {
     private val client get() = Identity.getAuthorizationClient(context)
 
-    /** Access token (about 1 h); kept only in memory, never on disk. */
-    @Volatile var accessToken: String? = null
-        private set
+    /** Access tokens (about 1 h) per account; kept only in memory, never on disk. */
+    private val tokens = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Account whose consent screen is open, so [onConsentResult] knows whose result it is. */
+    @Volatile private var consentAccountId: String? = null
+
+    /** Token of the first account; the single-account HTTP layer until Sprint 2, step 3. */
+    val accessToken: String? get() = firstAccountId?.let(tokens::get)
+    @Volatile private var firstAccountId: String? = null
 
     val isConfigured: Boolean get() = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
 
@@ -79,9 +88,13 @@ class GoogleAuthManager @Inject constructor(
                 logger.w(TAG, "ID token without sub")
                 return SignInResult.Failed
             }
-            accountStore.save(accountId, google.id, google.displayName, google.profilePictureUri?.toString())
-            logger.i(TAG, "Signed in")
-            SignInResult.Success
+            val slot = accountStore.save(accountId, google.id, google.displayName, google.profilePictureUri?.toString())
+                ?: run {
+                    logger.w(TAG, "Sign-in refused: all account slots taken")
+                    return SignInResult.TooManyAccounts
+                }
+            logger.i(TAG, "Signed in (slot $slot)")
+            SignInResult.Success(accountId, slot)
         } catch (_: GetCredentialCancellationException) {
             SignInResult.Cancelled
         } catch (_: NoCredentialException) {
@@ -96,14 +109,16 @@ class GoogleAuthManager @Inject constructor(
      * Silent when consent already exists: returns the cached or renewed token. Call it at the start
      * of every sync (step 4).
      */
-    suspend fun authorize(): AuthorizationOutcome {
-        val account = accountStore.current() ?: return AuthorizationOutcome.SignedOut
+    suspend fun authorize(accountId: String? = null): AuthorizationOutcome {
+        val account = (if (accountId == null) accountStore.current() else accountStore.byId(accountId))
+            ?: return AuthorizationOutcome.SignedOut
+        firstAccountId = accountStore.current()?.accountId
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(GoogleScopes.ALL.map(::Scope))
             .setAccount(Account(account.email, "com.google"))
             .build()
         return try {
-            handle(client.authorize(request).await())
+            handle(client.authorize(request).await(), account.accountId)
         } catch (error: Exception) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             logger.w(TAG, "Authorization failed", error)
@@ -113,7 +128,8 @@ class GoogleAuthManager @Inject constructor(
 
     /** Result of the consent screen opened from [AuthorizationOutcome.NeedsConsent]. */
     suspend fun onConsentResult(data: Intent?): AuthorizationOutcome = try {
-        handle(client.getAuthorizationResultFromIntent(data))
+        val accountId = consentAccountId ?: accountStore.current()?.accountId ?: return AuthorizationOutcome.SignedOut
+        handle(client.getAuthorizationResultFromIntent(data), accountId)
     } catch (error: Exception) {
         logger.w(TAG, "Consent not granted", error)
         AuthorizationOutcome.Failed
@@ -121,7 +137,7 @@ class GoogleAuthManager @Inject constructor(
 
     /** Step 5: drop a rejected token so the next [authorize] fetches a fresh one. */
     suspend fun clearToken(token: String) {
-        if (accessToken == token) accessToken = null
+        tokens.entries.removeIf { it.value == token }
         runCatching { client.clearToken(ClearTokenRequest.builder().setToken(token).build()).await() }
             .onFailure { logger.w(TAG, "clearToken failed", it) }
     }
@@ -133,13 +149,23 @@ class GoogleAuthManager @Inject constructor(
         return (authorize() as? AuthorizationOutcome.Authorized)?.accessToken
     }
 
+    /** Token source of one account, for that account's HTTP client (Sprint 2). */
+    fun tokensFor(accountId: String): AccessTokenProvider = object : AccessTokenProvider {
+        override fun currentToken(): String? = tokens[accountId]
+        override suspend fun refresh(rejected: String?): String? {
+            rejected?.let { clearToken(it) }
+            return (authorize(accountId) as? AuthorizationOutcome.Authorized)?.accessToken
+        }
+    }
+
     /**
      * Spec 6.4, step 8, network part: revoke both scopes, then forget the credential. Failures
      * (offline) are only logged; the caller disconnects locally anyway.
      */
-    suspend fun revokeAndForget() {
-        accessToken = null
-        accountStore.current()?.let { account ->
+    suspend fun revokeAndForget(accountId: String? = null) {
+        val target = if (accountId == null) accountStore.current() else accountStore.byId(accountId)
+        if (accountId == null) tokens.clear() else tokens.remove(accountId)
+        target?.let { account ->
             runCatching {
                 client.revokeAccess(RevokeAccessRequest.builder()
                     .setAccount(Account(account.email, "com.google"))
@@ -147,23 +173,27 @@ class GoogleAuthManager @Inject constructor(
                     .build()).await()
             }.onFailure { logger.w(TAG, "revokeAccess failed; disconnecting locally", it) }
         }
-        runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
-            .onFailure { logger.w(TAG, "clearCredentialState failed", it) }
+        // Forgetting the credential signs out of every account on the device: only when the last one leaves.
+        if (accountId == null || accountStore.all().all { it.accountId == accountId }) {
+            runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
+                .onFailure { logger.w(TAG, "clearCredentialState failed", it) }
+        }
     }
 
-    private suspend fun handle(result: AuthorizationResult): AuthorizationOutcome {
+    private suspend fun handle(result: AuthorizationResult, accountId: String): AuthorizationOutcome {
         if (result.hasResolution()) {
             val pendingIntent = result.pendingIntent ?: return AuthorizationOutcome.Failed
+            consentAccountId = accountId
             return AuthorizationOutcome.NeedsConsent(pendingIntent)
         }
         val missing = GoogleScopes.missing(result.grantedScopes)
         if (missing.isNotEmpty()) {
-            accountStore.setAuthState(AuthState.MISSING_SCOPES)
+            accountStore.setAuthState(AuthState.MISSING_SCOPES, accountId)
             return AuthorizationOutcome.MissingScopes(missing)
         }
         val token = result.accessToken ?: return AuthorizationOutcome.Failed
-        accessToken = token
-        accountStore.setAuthState(AuthState.AUTHORIZED)
+        tokens[accountId] = token
+        accountStore.setAuthState(AuthState.AUTHORIZED, accountId)
         return AuthorizationOutcome.Authorized(token)
     }
 

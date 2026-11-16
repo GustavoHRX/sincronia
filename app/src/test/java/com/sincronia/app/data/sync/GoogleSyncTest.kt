@@ -8,6 +8,7 @@ import com.sincronia.app.core.database.EventEntity
 import com.sincronia.app.core.database.OutboxEntity
 import com.sincronia.app.core.network.AccessTokenProvider
 import com.sincronia.app.core.network.CalendarApi
+import com.sincronia.app.core.network.FixedApis
 import com.sincronia.app.core.network.GoogleHttp
 import com.sincronia.app.core.network.TasksApi
 import com.sincronia.app.data.calendar.GoogleCalendarSource
@@ -63,8 +64,8 @@ class GoogleSyncTest {
         val retrofit = GoogleHttp.retrofit(GoogleHttp.client(tokens), server.url("/").toString())
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
             .allowMainThreadQueries().build()
-        sync = GoogleSync(db, GoogleCalendarSource(retrofit.create(CalendarApi::class.java)),
-            GoogleTaskSource(retrofit.create(TasksApi::class.java)))
+        val apis = FixedApis(retrofit.create(CalendarApi::class.java), retrofit.create(TasksApi::class.java))
+        sync = GoogleSync(db, GoogleCalendarSource(apis), GoogleTaskSource(apis))
     }
 
     @After fun tearDown() {

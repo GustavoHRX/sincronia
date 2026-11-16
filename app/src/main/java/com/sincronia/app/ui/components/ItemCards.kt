@@ -10,6 +10,10 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,11 +33,24 @@ private val hourFormat = DateTimeFormatter.ofPattern("HH:mm")
 private val dayHourFormat = DateTimeFormatter.ofPattern("d/M HH:mm")
 private val dayFormat = DateTimeFormatter.ofPattern("d/M")
 
+/** ARGB of each connected account (Sprint 2), provided by the screens; empty = no stripe. */
+val LocalAccountColors = compositionLocalOf<Map<String, Long>> { emptyMap() }
+
+/** Stripe on the left edge in the color of the item's account; the card's shape rounds it. */
+@Composable
+private fun Modifier.accountStripe(accountId: String): Modifier {
+    val argb = LocalAccountColors.current[accountId] ?: return this
+    return drawBehind { drawRect(Color(argb), size = Size(STRIPE_WIDTH.toPx(), size.height)) }
+}
+
+private val STRIPE_WIDTH = 6.dp
+
 /** Event card shared by Today and Agenda; times are shown relative to [day]. */
 @Composable
 fun EventCard(event: EventEntity, day: LocalDate, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
     Card(onClick = onClick, modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+      Column(Modifier.fillMaxWidth().accountStripe(event.accountId)) {
         Text(event.title, Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp),
             style = MaterialTheme.typography.titleMedium)
         Text(eventTimeLabel(event, day), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
@@ -43,6 +60,7 @@ fun EventCard(event: EventEntity, day: LocalDate, modifier: Modifier = Modifier,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (event.syncState == "FAILED") FailedLabel()
+      }
     }
 }
 
@@ -65,7 +83,7 @@ fun TaskCard(
     val description = stringResource(R.string.complete_task, task.title)
     Card(onClick = onClick, modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().accountStripe(task.accountId), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = completed, onCheckedChange = onCompletedChange, enabled = onCompletedChange != null,
                 modifier = Modifier.padding(start = 12.dp, end = 4.dp).semantics { contentDescription = description })
             Column(Modifier.padding(vertical = 12.dp)) {

@@ -1,7 +1,7 @@
 package com.sincronia.app.data.calendar
 
 import com.sincronia.app.core.database.EventEntity
-import com.sincronia.app.core.network.CalendarApi
+import com.sincronia.app.core.network.GoogleApiProvider
 import com.sincronia.app.core.network.withGoogleRetry
 import com.sincronia.app.data.GoogleMappers
 import java.time.LocalDate
@@ -16,7 +16,7 @@ data class CalendarWindow(
 )
 
 /** Spec 7.2: the whole window (-7 to +61 days) on every sync, all pages before anything is applied. */
-class GoogleCalendarSource @Inject constructor(private val api: CalendarApi) {
+class GoogleCalendarSource @Inject constructor(private val apis: GoogleApiProvider) {
     suspend fun window(accountId: String, today: LocalDate, zone: ZoneId): CalendarWindow {
         val timeMin = today.minusDays(WINDOW_PAST_DAYS).atStartOfDay(zone).toInstant().toString()
         val timeMax = today.plusDays(WINDOW_FUTURE_DAYS).atStartOfDay(zone).toInstant().toString()
@@ -26,7 +26,7 @@ class GoogleCalendarSource @Inject constructor(private val api: CalendarApi) {
         var pageToken: String? = null
         do {
             val token = pageToken
-            val page = withGoogleRetry { api.events(timeMin, timeMax, token) }
+            val page = withGoogleRetry { apis.calendar(accountId).events(timeMin, timeMax, token) }
             dtos += page.items
             if (timeZone == null) {
                 timeZone = page.timeZone

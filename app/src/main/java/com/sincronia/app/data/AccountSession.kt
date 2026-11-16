@@ -12,6 +12,7 @@ import com.sincronia.app.core.database.AppDatabase
 import com.sincronia.app.core.log.AppLogger
 import com.sincronia.app.data.demo.DemoPreferences
 import com.sincronia.app.data.sync.SyncScheduler
+import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,6 +43,31 @@ class AccountSession @Inject constructor(
         demo.clear()
         settings.clear()
         logger.i(TAG, "Disconnected")
+    }
+
+    /**
+     * Sprint 2: disconnects one account and deletes only its data on this phone; the other accounts
+     * keep their slots, colors, items and alarms. The last account leaving is a full [disconnect].
+     */
+    suspend fun disconnect(accountId: String) {
+        val all = accounts.all()
+        if (all.none { it.accountId == accountId }) return
+        if (all.size == 1) return disconnect()
+        auth.revokeAndForget(accountId)
+        // Its alarms leave AlarmManager first: the next reschedule only lists the remaining accounts.
+        accounts.remove(accountId)
+        alarms.rescheduleAll(accounts.all().map { it.accountId })
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                database.alarmDao().deleteAccount(accountId)
+                database.outboxDao().deleteAccount(accountId)
+                database.eventDao().deleteAccount(accountId)
+                database.taskDao().deleteAccount(accountId)
+                database.taskListDao().deleteAccount(accountId)
+                database.syncMetaDao().deleteAccount(accountId)
+            }
+        }
+        logger.i(TAG, "One account disconnected")
     }
 
     private companion object {

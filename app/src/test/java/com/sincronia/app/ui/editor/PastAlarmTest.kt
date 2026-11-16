@@ -42,4 +42,12 @@ class PastAlarmTest {
         assertTrue(PastAlarm.passed(s, null, zone, now))
         assertFalse(PastAlarm.passed(s.copy(taskHasTime = false), null, zone, now))
     }
+
+    @Test fun `AUTO warns only when every reminder has passed`() {
+        val s = EditorState(type = ItemType.EVENT, date = day, alarmMode = AlarmMode.AUTO, reminderUseDefault = false,
+            reminders = listOf(10, 60))
+        assertFalse(PastAlarm.passed(s, at(19, 10), zone, now)) // 10 min before 19:10 is still ahead
+        assertTrue(PastAlarm.passed(s, at(19, 0), zone, now))
+        assertTrue(PastAlarm.passed(s.copy(reminderUseDefault = true, defaultReminders = listOf(5)), at(19, 0), zone, now))
+    }
 }

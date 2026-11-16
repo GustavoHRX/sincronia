@@ -11,6 +11,17 @@
     <string name="settings_account">Conta</string>
     <string name="settings_demo_account">Modo demonstração</string>
     <string name="settings_disconnect">Desconectar</string>
+    <string name="settings_accounts">Contas conectadas</string>
+    <string name="settings_disconnect_one_title">Desconectar %1$s?</string>
+    <string name="settings_disconnect_one_text">A agenda, as tarefas e os alarmes desta conta somem deste celular. Nada é apagado no Google, e as outras contas continuam como estão.</string>
+    <string name="settings_account_slot">Conta %1$d</string>
+    <string name="settings_add_account">Adicionar conta Google</string>
+    <string name="settings_accounts_full">Já há três contas conectadas, o máximo do app.</string>
+    <string name="settings_account_added">Conta conectada. A agenda e as tarefas dela chegam na próxima sincronização.</string>
+    <string name="settings_add_account_cancelled">Conexão cancelada.</string>
+    <string name="settings_add_account_no_account">Nenhuma conta Google no celular. Adicione uma nas configurações do Android.</string>
+    <string name="settings_add_account_missing_scopes">Sem acesso à agenda e às tarefas dessa conta. Tente de novo e marque as duas opções.</string>
+    <string name="settings_add_account_failed">Não foi possível conectar essa conta agora.</string>
     <string name="settings_disconnect_confirm_title">Desconectar a conta?</string>
     <string name="settings_disconnect_confirm_text">O SincronIA perde o acesso ao Google Agenda e ao Google Tasks e apaga os dados deste aparelho. Nada é apagado no Google.</string>
     <string name="settings_reauth">Reconecte sua conta Google para voltar a sincronizar.</string>
@@ -26,6 +37,7 @@
     <string name="google_failed">Não foi possível entrar com o Google. Confira a internet e tente de novo.</string>
     <string name="agenda_previous_week">Semana anterior</string>
     <string name="agenda_next_week">Próxima semana</string>
+    <string name="agenda_pick_day">Escolher dia no calendário</string>
     <string name="previous_arrow">‹</string>
     <string name="next_arrow">›</string>
     <string name="agenda_empty">Sem eventos ou tarefas neste dia.</string>
@@ -76,6 +88,7 @@
     <string name="editor_type_event">Evento</string>
     <string name="editor_type_task">Tarefa</string>
     <string name="editor_title">Título</string>
+    <string name="editor_account">Conta</string>
     <string name="editor_date">Data</string>
     <string name="editor_until">Até</string>
     <string name="editor_start">Início</string>
@@ -84,7 +97,28 @@
     <string name="editor_notes">Descrição</string>
     <string name="editor_has_date">Com data</string>
     <string name="editor_list">Lista</string>
-    <string name="editor_reminder">Lembrete</string>
+    <string name="editor_reminders">Lembretes do Google Agenda</string>
+    <string name="editor_reminder_add">+ Adicionar lembrete</string>
+    <string name="editor_reminder_remove">Remover</string>
+    <string name="editor_reminder_max">No máximo cinco lembretes por evento (limite do Google Agenda)</string>
+    <string name="editor_reminder_hours">%1$d h antes</string>
+    <plurals name="editor_reminder_days">
+        <item quantity="one">%1$d dia antes</item>
+        <item quantity="other">%1$d dias antes</item>
+    </plurals>
+    <plurals name="editor_reminder_weeks">
+        <item quantity="one">%1$d semana antes</item>
+        <item quantity="other">%1$d semanas antes</item>
+    </plurals>
+    <string name="editor_offset_title">Quanto tempo antes</string>
+    <string name="editor_offset_amount">Quantidade</string>
+    <string name="editor_offset_limit">O Google Agenda aceita de 0 a 4 semanas antes do início.</string>
+    <string name="editor_offset_too_long">Passa do limite do Google Agenda: no máximo 4 semanas antes.</string>
+    <string name="editor_offset_repeated">Esse lembrete já existe neste evento.</string>
+    <string name="unit_minutes">min</string>
+    <string name="unit_hours">horas</string>
+    <string name="unit_days">dias</string>
+    <string name="unit_weeks">sem.</string>
     <string name="editor_reminder_default">Padrão da agenda</string>
     <string name="editor_reminder_none">Sem lembrete</string>
     <string name="editor_reminder_minutes">%1$d min antes</string>
@@ -117,7 +151,8 @@
     <string name="alarm_missed">Alarme perdido: %1$s</string>
     <string name="daily_summary_title">Tarefas de hoje sem hora (%1$d)</string>
     <string name="editor_alarm">Alarme</string>
-    <string name="editor_alarm_auto">Automático (lembretes do Google)</string>
+    <string name="editor_alarm_auto">Automático (toca em cada lembrete)</string>
+    <string name="editor_alarm_custom">Outro tempo antes…</string>
     <string name="editor_alarm_off">Desligado</string>
     <string name="editor_alarm_time">Na hora escolhida</string>
     <string name="editor_alarm_at_start">Na hora do início</string>

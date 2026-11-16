@@ -9,6 +9,9 @@ import com.sincronia.app.core.database.TaskEntity
 import com.sincronia.app.core.database.TaskListEntity
 import com.sincronia.app.data.ActiveAccount
 import com.sincronia.app.core.alarm.AlarmMode
+import com.sincronia.app.core.auth.AccountSlots
+import com.sincronia.app.core.auth.AccountStore
+import com.sincronia.app.core.alarm.ReminderOffset
 import com.sincronia.app.data.edit.EditPolicy
 import com.sincronia.app.data.settings.SettingsRepository
 import com.sincronia.app.data.edit.EditRepository
@@ -28,9 +31,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** Reminder choice: null minutes with [useDefault] = calendar default; empty = no reminder. */
-data class Reminder(val useDefault: Boolean, val minutes: Int? = null)
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 
 enum class EditorMessage { NONE, TITLE_REQUIRED, END_BEFORE_START, OFFLINE, PAST_ALARM }
 
@@ -49,7 +52,11 @@ data class EditorState(
     val hasDueDate: Boolean = true,
     val listId: String? = null,
     val lists: List<TaskListEntity> = emptyList(),
-    val reminder: Reminder = Reminder(useDefault = true),
+    /** Google reminders: the calendar default, or [reminders] (minutes before; empty = none, max 5). */
+    val reminderUseDefault: Boolean = true,
+    val reminders: List<Int> = emptyList(),
+    /** Popup minutes of the calendar default, shown next to "Padrão da agenda". */
+    val defaultReminders: List<Int> = emptyList(),
     val readOnly: ReadOnlyReason? = null,
     /** Local alarm (spec 7.4): AUTO, OFFSET, TIME or OFF. */
     val alarmMode: String = AlarmMode.AUTO,
@@ -63,7 +70,13 @@ data class EditorState(
     val busy: Boolean = false,
     val message: EditorMessage = EditorMessage.NONE,
     val closed: Boolean = false,
+    /** Sprint 2: accounts a new item can go to (shown only with two or more), and the chosen one. */
+    val accounts: List<AccountOption> = emptyList(),
+    val accountId: String = "",
 )
+
+/** One connected account in the editor's "Conta" field; [color] is the ARGB of its slot. */
+data class AccountOption(val accountId: String, val label: String, val color: Long)
 
 @HiltViewModel
 class EditorViewModel @Inject constructor(
@@ -74,6 +87,7 @@ class EditorViewModel @Inject constructor(
     private val sync: SyncRequester,
     private val activeAccount: ActiveAccount,
     private val settings: SettingsRepository,
+    private val accountStore: AccountStore,
 ) : ViewModel() {
     private val zone = ZoneId.systemDefault()
     private val itemId: String? = handle.get<String>("id")?.takeIf { it.isNotBlank() }
@@ -92,14 +106,27 @@ class EditorViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            accountId = activeAccount.id.first()
-            val lists = database.taskListDao().all(accountId).sortedWith(compareByDescending<TaskListEntity> { it.isDefault }.thenBy { it.title })
-            _state.update { it.copy(lists = lists, listId = it.listId ?: lists.firstOrNull()?.googleId) }
+            // Sprint 2: an existing item keeps its own account; a new one goes to the account of the list
+            // it was created from (Tarefas), otherwise to the first account; the "Conta" field can change it.
+            val ids = activeAccount.all()
+            val listParam = _state.value.listId
+            accountId = when {
+                itemId == null -> listParam?.let { id -> ids.firstOrNull { acc -> database.taskListDao().all(acc).any { it.googleId == id } } }
+                    ?: ids.firstOrNull()
+                _state.value.type == ItemType.EVENT -> database.eventDao().byLocalIdAnyAccount(itemId)?.accountId
+                else -> database.taskDao().byLocalIdAnyAccount(itemId)?.accountId
+            } ?: activeAccount.id.first()
+            if (itemId == null) {
+                val options = accountStore.all().map { AccountOption(it.accountId, it.displayName ?: it.email, AccountSlots.color(it.slot)) }
+                _state.update { it.copy(accounts = options.takeIf { list -> list.size > 1 }.orEmpty()) }
+            }
+            loadAccountData(keepList = true)
             if (itemId == null) {
                 // New event: "10 min antes" by default, also sent to Google as its reminder (spec 7.4).
+                // AUTO rings at that reminder and at any other one the user adds.
                 val minutes = settings.current().newEventAlarmMinutes
-                _state.update { it.copy(loading = false, reminder = Reminder(false, minutes),
-                    alarmMode = AlarmMode.OFFSET, alarmOffset = minutes) }
+                _state.update { it.copy(loading = false, reminderUseDefault = false, reminders = listOf(minutes),
+                    alarmMode = AlarmMode.AUTO, alarmOffset = minutes) }
             } else if (_state.value.type == ItemType.EVENT) {
                 database.eventDao().byLocalId(accountId, itemId)?.let(::loadEvent) ?: close()
             } else {
@@ -133,7 +160,8 @@ class EditorViewModel @Inject constructor(
                 endDate = event.endDate?.minusDays(1) ?: end?.toLocalDate() ?: it.date,
                 start = start?.toLocalTime()?.withSecond(0)?.withNano(0) ?: it.start,
                 end = end?.toLocalTime()?.withSecond(0)?.withNano(0) ?: it.end,
-                reminder = if (event.reminderUseDefault) Reminder(true) else Reminder(false, event.reminderMinutes.firstOrNull()),
+                reminderUseDefault = event.reminderUseDefault,
+                reminders = if (event.reminderUseDefault) emptyList() else ReminderOffset.normalize(event.reminderMinutes),
                 readOnly = EditPolicy.eventReadOnly(event), failed = event.syncState == "FAILED")
         }
     }
@@ -149,10 +177,44 @@ class EditorViewModel @Inject constructor(
 
     /** Alarm fields as loaded: editing only the title of a past event must not warn about its alarm. */
     private var loadedAlarm: List<Any?>? = null
-    private fun alarmFields(s: EditorState) = listOf(s.alarmMode, s.alarmOffset, s.alarmTime, s.taskHasTime, s.hasDueDate, s.date, s.allDay)
+    private fun alarmFields(s: EditorState) = listOf(s.alarmMode, s.alarmOffset, s.alarmTime, s.taskHasTime, s.hasDueDate,
+        s.date, s.allDay, s.reminderUseDefault, s.reminders)
+
+    /** Task lists and default reminders of the current account; [keepList] keeps a list passed by the caller. */
+    private suspend fun loadAccountData(keepList: Boolean) {
+        val lists = database.taskListDao().all(accountId).sortedWith(compareByDescending<TaskListEntity> { it.isDefault }.thenBy { it.title })
+        val defaults = database.syncMetaDao().value(accountId, "$accountId:calendar:primary:defaultReminders")
+            ?.let { runCatching { Json.decodeFromString(ListSerializer(Int.serializer()), it) }.getOrNull() }.orEmpty()
+        _state.update {
+            val listId = it.listId?.takeIf { id -> keepList && lists.any { l -> l.googleId == id } } ?: lists.firstOrNull()?.googleId
+            it.copy(accountId = accountId, lists = lists, listId = listId, defaultReminders = ReminderOffset.normalize(defaults))
+        }
+    }
+
+    /** "Conta" of a new item (Sprint 2): its lists and calendar defaults follow the account. */
+    fun selectAccount(id: String) {
+        if (itemId != null || id == accountId) return
+        accountId = id
+        viewModelScope.launch { loadAccountData(keepList = false) }
+    }
 
     fun edit(change: (EditorState) -> EditorState) = _state.update { change(it).copy(message = EditorMessage.NONE) }
     fun editTime(change: (EditorState) -> EditorState) { timeTouched = true; edit(change) }
+
+    /** Leaving the calendar default starts from its reminders, so nothing changes until edited. */
+    fun setReminderUseDefault(useDefault: Boolean) = edit {
+        it.copy(reminderUseDefault = useDefault,
+            reminders = if (!useDefault && it.reminders.isEmpty()) it.defaultReminders else it.reminders)
+    }
+
+    /** [index] null adds a reminder; a repeated value or a sixth reminder is ignored. */
+    fun putReminder(index: Int?, minutes: Int) = edit {
+        val list = it.reminders.toMutableList()
+        if (index == null) list += minutes else list[index] = minutes
+        it.copy(reminders = ReminderOffset.normalize(list))
+    }
+
+    fun removeReminder(index: Int) = edit { it.copy(reminders = it.reminders.filterIndexed { i, _ -> i != index }) }
 
     fun save() {
         val s = _state.value
@@ -180,9 +242,9 @@ class EditorViewModel @Inject constructor(
 
     private suspend fun saveEvent(s: EditorState) {
         val base = originalEvent ?: EventEntity("", accountId, null, title = "")
-        val reminders = if (s.reminder.useDefault) emptyList() else listOfNotNull(s.reminder.minutes)
+        val reminders = if (s.reminderUseDefault) emptyList() else ReminderOffset.normalize(s.reminders)
         var event = base.copy(title = s.title.trim(), description = s.notes.ifBlank { null },
-            location = s.location.ifBlank { null }, reminderUseDefault = s.reminder.useDefault, reminderMinutes = reminders)
+            location = s.location.ifBlank { null }, reminderUseDefault = s.reminderUseDefault, reminderMinutes = reminders)
         if (originalEvent == null || timeTouched || s.allDay != base.allDay) {
             event = if (s.allDay) {
                 event.copy(allDay = true, startDate = s.date, endDate = s.endDate.plusDays(1), startAt = null, endAt = null)

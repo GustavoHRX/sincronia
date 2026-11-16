@@ -48,7 +48,7 @@ class AlarmRefreshWorker @AssistedInject constructor(
     private val account: ActiveAccount,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        alarms.rescheduleAll(account.current())
+        alarms.rescheduleAll(account.all())
         return Result.success()
     }
 }

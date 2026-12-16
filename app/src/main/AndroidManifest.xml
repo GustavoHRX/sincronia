@@ -63,6 +63,19 @@
             </intent-filter>
         </receiver>
 
+        <!-- Sprint 9: widget "Hoje" da tela inicial (Glance). -->
+        <receiver
+            android:name=".widget.TodayWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_widget_info" />
+        </receiver>
+
         <!-- O WorkManager usa a configuração da SincroniaApp (HiltWorkerFactory). -->
         <provider
             android:name="androidx.startup.InitializationProvider"

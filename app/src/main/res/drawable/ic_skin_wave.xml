@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sprint 8 (parte 2): enfeite do tema Oceano (onda). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M2,13C5,9 8,9 11,13s6,4 11,0v3.5c-5,4 -8,4 -11,0S5,12.5 2,16.5z" />
+</vector>

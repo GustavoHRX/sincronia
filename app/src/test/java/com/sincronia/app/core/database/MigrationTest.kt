@@ -85,12 +85,17 @@ class MigrationTest {
     }
 
     // Room validates the migrated schema against the current version when it opens the file.
-    @Test fun `migrations 1 to 3 turn ISO text into epoch milliseconds, add alarm slots and keep the data`() = runBlocking {
+    @Test fun `migrations 1 to 9 turn ISO text into epoch milliseconds, add alarm slots, habits, goals, XP, important events and the daily roulette and keep the data`() = runBlocking {
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).allowMainThreadQueries().build().also { room = it }
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addCallback(TaskXpCallback).allowMainThreadQueries().build().also { room = it }
 
         val whole = db.eventDao().byGoogleId("demo", "whole")!!
         assertEquals(Instant.parse("2026-09-29T12:00:00Z"), whole.startAt)
+        // v8: the important events table exists and starts empty.
+        assertEquals(emptyList<String>(), db.importantDao().observe("demo").first())
+        db.importantDao().mark(ImportantEventEntity("demo", whole.localId))
+        assertEquals(true, db.importantDao().isImportant("demo", whole.localId))
         assertEquals(Instant.parse("2026-09-29T13:00:00Z"), whole.endAt)
         assertEquals(Instant.parse("2026-09-29T11:00:00.123Z"), whole.updatedAt)
         assertEquals(listOf(5, 10), whole.reminderMinutes)
@@ -114,6 +119,61 @@ class MigrationTest {
         assertEquals(Instant.parse("2026-09-29T11:00:00Z"), entry.createdAt)
         assertEquals(listOf("title"), entry.changedFields)
         assertEquals("v", db.syncMetaDao().value("demo", "demo:k"))
+        // v4: the habit tables start empty and work, including the cascade from habit to its days.
+        val habitId = db.habitDao().insert(HabitEntity(name = "Ler", createdOn = LocalDate.of(2026, 12, 1), position = 0))
+        db.habitDao().check(HabitCheckEntity(habitId, LocalDate.of(2026, 12, 2)))
+        assertEquals(1, db.habitDao().observeChecks(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).first().size)
+        db.habitDao().delete(habitId)
+        assertEquals(0, db.habitDao().observeChecks(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).first().size)
+        // v5 (Sprints 6 and 7): goals with habits attached, each with its own target. Deleting a habit takes it
+        // out of the goal; deleting the goal takes its attachments; the habits and their days stay.
+        val train = db.habitDao().insert(HabitEntity(name = "Treinar", createdOn = LocalDate.of(2026, 12, 1), position = 0))
+        val read = db.habitDao().insert(HabitEntity(name = "Ler", createdOn = LocalDate.of(2026, 12, 1), position = 1))
+        db.habitDao().check(HabitCheckEntity(train, LocalDate.of(2026, 12, 3)))
+        val goalId = db.goalDao().save(
+            GoalEntity(title = "Saúde", period = "MONTHLY", startDate = LocalDate.of(2026, 12, 1), position = 0),
+            listOf(GoalHabitEntity(0, train, 12), GoalHabitEntity(0, read, 10)),
+        )
+        assertEquals(listOf(12, 10), db.goalDao().links(goalId).sortedBy { it.habitId }.map { it.targetCount })
+        db.habitDao().delete(read)
+        assertEquals(listOf(train), db.goalDao().links(goalId).map { it.habitId })
+        db.goalDao().delete(goalId)
+        assertEquals(0, db.goalDao().observeLinks().first().size)
+        assertEquals(1, db.habitDao().habits().size)
+        assertEquals(1, db.habitDao().observeChecks(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).first().size)
+        // v6 (Sprint 8): the XP ledger; the same thing is never paid twice.
+        // Each account has its own XP (decision of 12/12): another account on the phone does not see it.
+        val pay = XpLedgerEntity(ownerId = "sub-1", date = LocalDate.of(2026, 12, 3), source = "HABIT", refId = train, amount = 10)
+        db.xpDao().insertAll(listOf(pay, pay.copy(), pay.copy(source = "STREAK", refId = 0, amount = 5), pay.copy(ownerId = "sub-2")))
+        assertEquals(15, db.xpDao().observeTotal("sub-1").first())
+        assertEquals(10, db.xpDao().observeTotal("sub-2").first())
+        // v7 (Sprint 8, part 3): every task is worth 5 or 10 XP, drawn once. The task already on the phone got
+        // its draw in the migration; a new one (created or synced) gets it from the trigger; a rewrite keeps it.
+        val values = db.xpDao().observeTaskValues().first().associate { it.taskLocalId to it.value }
+        assert(values.getValue("done") in setOf(5, 10))
+        val done = db.xpDao().observeCompletedTasks(listOf("demo")).first()
+        assertEquals(listOf(Instant.parse("2026-09-29T15:30:00.250Z")), done.map { it.completedAt })
+        assertEquals(0, db.xpDao().observeCompletedTasks(listOf("other")).first().size)
+        val fresh = (1..40).map { TaskEntity(localId = "t$it", accountId = "demo", googleId = null, taskListId = "personal", title = "T$it") }
+        db.taskDao().upsert(fresh)
+        val drawn = db.xpDao().observeTaskValues().first().associate { it.taskLocalId to it.value }
+        assertEquals(setOf(5, 10), fresh.map { drawn.getValue(it.localId) }.toSet())
+        db.taskDao().upsert(listOf(fresh[0].copy(title = "Renamed", status = "completed", completedAt = Instant.now())))
+        assertEquals(drawn.getValue("t1"), db.xpDao().observeTaskValues().first().single { it.taskLocalId == "t1" }.value)
+        assertEquals(2, db.xpDao().observeCompletedTasks(listOf("demo")).first().size)
+        // v9 (Sprint 12): one roulette choice per account and day; the first one wins and "seen" is set later.
+        val day = LocalDate.of(2026, 12, 15)
+        db.dailySpinDao().choose(DailySpinEntity("sub-1", day, "SPIN", 200, seen = false))
+        db.dailySpinDao().choose(DailySpinEntity("sub-1", day, "DECLINE", null, seen = true))
+        db.dailySpinDao().choose(DailySpinEntity("sub-2", day, "DECLINE", null, seen = true))
+        db.dailySpinDao().markSeen("sub-1", day)
+        assertEquals(listOf(DailySpinEntity("sub-1", day, "SPIN", 200, seen = true)), db.dailySpinDao().observe("sub-1").first())
+        // A full disconnect wipes the goals with everything else.
+        db.goalDao().save(GoalEntity(title = "Ler", period = "OPEN", startDate = LocalDate.of(2026, 12, 1), position = 0),
+            listOf(GoalHabitEntity(0, train, 5)))
+        db.clearAllTables()
+        assertEquals(0, db.goalDao().observeGoals().first().size)
+        assertEquals(0, db.xpDao().observeTotal("sub-1").first())
 
         db.openHelper.readableDatabase.query(
             "SELECT count(*) FROM events WHERE typeof(startAt) = 'text' OR typeof(updatedAt) = 'text'",
@@ -126,7 +186,8 @@ class MigrationTest {
     // The v1 limitation: as text, "12:00:00.500Z" sorted before "12:00:00Z".
     @Test fun `instants in the same second are ordered by time after the migration`() = runBlocking {
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).allowMainThreadQueries().build().also { room = it }
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addCallback(TaskXpCallback).allowMainThreadQueries().build().also { room = it }
         val day = LocalDate.of(2026, 9, 29)
         val ordered = db.eventDao().observeDay(
             "demo", day, Instant.parse("2026-09-29T00:00:00Z"), Instant.parse("2026-09-30T00:00:00Z"),

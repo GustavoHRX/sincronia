@@ -73,3 +73,21 @@ val SurfaceContainerLowDark = Color(0xFF191C20)
 val SurfaceContainerDark = Color(0xFF1D2024)
 val SurfaceContainerHighDark = Color(0xFF282A2F)
 val SurfaceContainerHighestDark = Color(0xFF33353A)
+
+// Sprint 3: cor de destaque de cada modo (degradê da barra superior, nome do modo e avatar).
+// Agenda usa o azul do tema; Hábitos, um verde com o mesmo contraste sobre o fundo (WCAG AA).
+val AgendaModeLight = Blue
+val AgendaModeDark = PrimaryDark
+val HabitsModeLight = Color(0xFF2E7D32)
+val HabitsModeDark = Color(0xFF8AD58E)
+
+// Sprint 7: Metas is yellow, with a gradient from amber to light gold (request of 12/12). Yellow text fails
+// AA on a light background, so the light theme writes in a dark gold (6.2:1 on white); the dark theme uses
+// the light gold (13:1 on the dark background).
+val GoalsModeLight = Color(0xFF7A5C00)
+val GoalsModeDark = Color(0xFFFFD54F)
+val GoldDeep = Color(0xFFFFB300)
+val GoldLight = Color(0xFFFFE082)
+
+// Sprint 7: the ring of a perfect day (every habit done). The only gold outside Metas: it is the prize of the day.
+val GoldRingEdge = Color(0xFFB8860B)

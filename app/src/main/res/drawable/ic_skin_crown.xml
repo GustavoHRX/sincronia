@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sprint 8 (parte 2): coroa (enfeite do Medieval e personagem da Lenda). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M2,18L4,7l5,5 3,-7 3,7 5,-5 2,11zM3,19.5h18V22H3z" />
+</vector>

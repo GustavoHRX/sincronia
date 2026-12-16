@@ -24,4 +24,11 @@ class EventRepository @Inject constructor(private val dao: EventDao) {
             first.atStartOfDay(ZoneId.systemDefault()).toInstant(),
             first.plusDays(7).atStartOfDay(ZoneId.systemDefault()).toInstant())
     }
+
+    /** Sprint 10: events from [from] to [toExclusive], for the month calendar of the Agenda. */
+    fun range(accountIds: List<String>, from: LocalDate, toExclusive: LocalDate): Flow<List<EventEntity>> = accountIds.mergeAccounts {
+        dao.observeRange(it, from, toExclusive,
+            from.atStartOfDay(ZoneId.systemDefault()).toInstant(),
+            toExclusive.atStartOfDay(ZoneId.systemDefault()).toInstant())
+    }
 }

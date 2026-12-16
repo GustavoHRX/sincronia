@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sprint 8 (parte 2): personagem do tema Espaço (foguete). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M12,2C15,5 16,9 16,13l2.5,3v3.5L15,17.5H9L5.5,19.5V16L8,13C8,9 9,5 12,2zM12,8.5a1.8,1.8 0,1 0,0.01 0zM10.5,19h3l-1.5,3z" />
+</vector>

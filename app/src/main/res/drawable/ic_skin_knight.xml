@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sprint 8 (parte 2): personagem do tema Medieval (elmo de cavaleiro). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M5,21V11C5,7 8,4.5 12,4.5s7,2.5 7,6.5v10zM7.5,10.5h9V12.2h-9zM11.2,12.2h1.6v6h-1.6zM9.5,0.8h5L13,4h-2z" />
+</vector>

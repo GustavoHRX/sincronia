@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,16 +22,15 @@ import com.sincronia.app.core.log.DiagnosticsExporter
 import com.sincronia.app.data.AccountSession
 import com.sincronia.app.data.ActiveAccount
 import com.sincronia.app.data.demo.DemoPreferences
+import com.sincronia.app.data.profile.ProfilePhotoLoader
 import com.sincronia.app.data.settings.AppSettings
 import com.sincronia.app.data.settings.SettingsRepository
 import com.sincronia.app.data.sync.SyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.net.URL
 import java.time.Instant
 import java.time.LocalTime
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,7 +42,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class AccountUi(
     val name: String? = null,
@@ -91,6 +88,7 @@ class SettingsViewModel @Inject constructor(
     private val diagnostics: DiagnosticsExporter,
     private val logger: AppLogger,
     private val auth: GoogleAuthManager,
+    private val photoLoader: ProfilePhotoLoader,
 ) : ViewModel() {
     private val addAccount = MutableStateFlow(AddAccountState())
     private val connected = accounts.accounts.map { list ->
@@ -155,15 +153,8 @@ class SettingsViewModel @Inject constructor(
 
     /** Google profile photo, loaded once per URL; null shows the initial instead. */
     val photo: StateFlow<Bitmap?> = accounts.account.map { it?.photoUrl }.distinctUntilChanged().map { url ->
-        url?.let { loadPhoto(it) }
+        photoLoader.load(url)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    private suspend fun loadPhoto(url: String): Bitmap? = withContext(Dispatchers.IO) {
-        runCatching {
-            (URL(url).openConnection().apply { connectTimeout = 5_000; readTimeout = 5_000 }).getInputStream()
-                .use(BitmapFactory::decodeStream)
-        }.onFailure { logger.w(TAG, "Profile photo not loaded", it) }.getOrNull()
-    }
 
     fun setNewEventAlarm(minutes: Int) = save { it.copy(newEventAlarmMinutes = minutes) }
 

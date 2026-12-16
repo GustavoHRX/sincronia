@@ -21,6 +21,9 @@ class TaskRepository @Inject constructor(private val tasks: TaskDao, private val
 
     fun week(accountIds: List<String>, first: LocalDate) = accountIds.mergeAccounts { tasks.observeRange(it, first, first.plusDays(7)) }
 
+    /** Sprint 10: tasks due from [from] to [toExclusive] (month calendar of the Agenda). */
+    fun range(accountIds: List<String>, from: LocalDate, toExclusive: LocalDate) = accountIds.mergeAccounts { tasks.observeRange(it, from, toExclusive) }
+
     /** A list belongs to one account. */
     fun list(accountId: String, listId: String) =
         tasks.observeList(accountId, listId, Instant.now().minus(7, ChronoUnit.DAYS))

@@ -66,6 +66,8 @@ data class EditorState(
     /** Recurring series of this occurrence, and whether its alarms are off as a whole. */
     val seriesId: String? = null,
     val seriesOff: Boolean = false,
+    /** Sprint 10: "Dia importante" (local only, like the alarm; editable even when the event is read-only). */
+    val important: Boolean = false,
     val failed: Boolean = false,
     val busy: Boolean = false,
     val message: EditorMessage = EditorMessage.NONE,
@@ -135,6 +137,10 @@ class EditorViewModel @Inject constructor(
             originalEvent?.recurringEventId?.let { series ->
                 val off = edits.isSeriesAlarmOff(accountId, series)
                 _state.update { it.copy(seriesId = series, seriesOff = off) }
+            }
+            if (_state.value.type == ItemType.EVENT && originalEvent != null) {
+                val important = database.importantDao().isImportant(originalEvent!!.accountId, originalEvent!!.localId)
+                _state.update { it.copy(important = important) }
             }
             itemId?.let { id ->
                 database.alarmDao().forItem(accountId, _state.value.type, id)?.let { alarm ->
@@ -268,6 +274,9 @@ class EditorViewModel @Inject constructor(
             else -> s.alarmMode
         }
         s.seriesId?.let { edits.setSeriesAlarmOff(accountId, it, s.seriesOff) }
+        // Sprint 10: the "Dia importante" mark lives only on this phone.
+        if (s.important) database.importantDao().mark(com.sincronia.app.core.database.ImportantEventEntity(event.accountId, event.localId))
+        else database.importantDao().unmark(event.accountId, event.localId)
         edits.setEventAlarm(event, mode, s.alarmOffset.takeIf { mode == AlarmMode.OFFSET },
             s.alarmTime.takeIf { mode == AlarmMode.TIME })
     }

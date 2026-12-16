@@ -65,6 +65,7 @@ class AccountSession @Inject constructor(
                 database.taskDao().deleteAccount(accountId)
                 database.taskListDao().deleteAccount(accountId)
                 database.syncMetaDao().deleteAccount(accountId)
+                database.importantDao().deleteAccount(accountId)
             }
         }
         logger.i(TAG, "One account disconnected")

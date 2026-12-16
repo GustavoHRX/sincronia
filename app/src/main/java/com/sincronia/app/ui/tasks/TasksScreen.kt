@@ -37,6 +37,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.sincronia.app.R
+import com.sincronia.app.ui.components.AnimatedItem
 import com.sincronia.app.ui.components.LocalAccountColors
 import com.sincronia.app.core.database.TaskEntity
 import com.sincronia.app.data.edit.ItemType
@@ -73,14 +74,14 @@ fun TasksScreen(actions: ItemActions, viewModel: TasksViewModel = hiltViewModel(
         else if (state.tasks.isEmpty()) Text(stringResource(R.string.tasks_empty), Modifier.padding(16.dp))
         else LazyColumn(Modifier.fillMaxSize()) {
             val ordered = orderTasks(open)
-            items(ordered, key = { it.localId }) { task -> TaskRow(task, actions, viewModel::setCompleted) }
+            items(ordered, key = { it.localId }) { task -> AnimatedItem { TaskRow(task, actions, viewModel::setCompleted) } }
             if (completed.isNotEmpty()) {
-                item {
+                item(key = "completed-toggle") { AnimatedItem {
                     TextButton(onClick = { expanded = !expanded }, modifier = Modifier.padding(8.dp)) {
                         Text("${stringResource(R.string.tasks_completed)} (${completed.size})")
                     }
-                }
-                if (expanded) items(orderTasks(completed), key = { it.localId }) { task -> TaskRow(task, actions, viewModel::setCompleted) }
+                } }
+                if (expanded) items(orderTasks(completed), key = { it.localId }) { task -> AnimatedItem { TaskRow(task, actions, viewModel::setCompleted) } }
             }
         }
     }

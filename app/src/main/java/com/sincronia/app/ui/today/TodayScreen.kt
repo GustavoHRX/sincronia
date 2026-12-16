@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.sincronia.app.R
+import com.sincronia.app.ui.components.AnimatedItem
 import com.sincronia.app.ui.components.LocalAccountColors
 import com.sincronia.app.core.database.TaskEntity
 import com.sincronia.app.ui.components.EventCard
@@ -80,13 +81,15 @@ fun TodayScreen(actions: ItemActions, viewModel: TodayViewModel = hiltViewModel(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-            item(key = "header") { Header(state) }
-            item(key = "reconnect") { ReconnectBanner(status, viewModel::reconnect) }
-            item(key = "sync-failed") { SyncFailedBanner(status, state.refreshing, viewModel::refresh) }
-            item(key = "permissions") { AlarmPermissionBanner(permissions) }
+            item(key = "header") { AnimatedItem { Header(state) } }
+            // Sprint 8: the level and XP under the greeting.
+            item(key = "level") { AnimatedItem { com.sincronia.app.ui.levels.LevelLine() } }
+            item(key = "reconnect") { AnimatedItem { ReconnectBanner(status, viewModel::reconnect) } }
+            item(key = "sync-failed") { AnimatedItem { SyncFailedBanner(status, state.refreshing, viewModel::refresh) } }
+            item(key = "permissions") { AnimatedItem { AlarmPermissionBanner(permissions) } }
             when {
-                state.loading -> item(key = "loading") { Message(stringResource(R.string.loading)) }
-                state.isEmpty -> item(key = "empty") { Message(stringResource(R.string.today_empty)) }
+                state.loading -> item(key = "loading") { AnimatedItem { Message(stringResource(R.string.loading)) } }
+                state.isEmpty -> item(key = "empty") { AnimatedItem { Message(stringResource(R.string.today_empty)) } }
                 else -> sections(state, actions, viewModel::setCompleted)
             }
         }
@@ -98,39 +101,39 @@ fun TodayScreen(actions: ItemActions, viewModel: TodayViewModel = hiltViewModel(
 
 private fun LazyListScope.sections(state: TodayUiState, actions: ItemActions, complete: (TaskEntity, Boolean) -> Unit) {
     if (state.overdue.isNotEmpty()) {
-        item(key = "h-overdue") { SectionTitle(stringResource(R.string.today_overdue)) }
+        item(key = "h-overdue") { AnimatedItem { SectionTitle(stringResource(R.string.today_overdue)) } }
         items(state.overdue, key = { "overdue-${it.localId}" }) { task ->
-            TaskCard(task, overdueLabel(task, state.date), onClick = { actions.openTask(task.localId) }, onCompletedChange = { complete(task, it) })
+            AnimatedItem { TaskCard(task, overdueLabel(task, state.date), onClick = { actions.openTask(task.localId) }, onCompletedChange = { complete(task, it) }) }
         }
     }
     if (state.allDayEvents.isNotEmpty() || state.allDayTasks.isNotEmpty()) {
-        item(key = "h-all-day") { SectionTitle(stringResource(R.string.all_day)) }
-        items(state.allDayEvents, key = { "all-day-${it.localId}" }) { event -> EventCard(event, state.date, onClick = { actions.openEvent(event.localId) }) }
+        item(key = "h-all-day") { AnimatedItem { SectionTitle(stringResource(R.string.all_day)) } }
+        items(state.allDayEvents, key = { "all-day-${it.localId}" }) { event -> AnimatedItem { EventCard(event, state.date, onClick = { actions.openEvent(event.localId) }) } }
         items(state.allDayTasks, key = { "task-${it.localId}" }) { task ->
-            TaskCard(task, stringResource(R.string.task_no_time), onClick = { actions.openTask(task.localId) }, onCompletedChange = { complete(task, it) })
+            AnimatedItem { TaskCard(task, stringResource(R.string.task_no_time), onClick = { actions.openTask(task.localId) }, onCompletedChange = { complete(task, it) }) }
         }
     }
     if (state.timeline.isNotEmpty()) {
-        item(key = "h-timeline") { SectionTitle(stringResource(R.string.today_timeline)) }
+        item(key = "h-timeline") { AnimatedItem { SectionTitle(stringResource(R.string.today_timeline)) } }
         items(state.timeline, key = { entry ->
             when (entry) {
                 is TimelineEntry.Event -> "event-${entry.event.localId}"
                 is TimelineEntry.Now -> "now"
                 is TimelineEntry.Task -> "timed-task-${entry.task.localId}"
             }
-        }) { entry ->
+        }) { entry -> AnimatedItem {
             when (entry) {
                 is TimelineEntry.Event -> EventCard(entry.event, state.date, onClick = { actions.openEvent(entry.event.localId) })
                 is TimelineEntry.Now -> NowLine(entry.at.atZone(ZoneId.systemDefault()).format(hourFormat))
                 is TimelineEntry.Task -> TaskCard(entry.task, entry.at.atZone(ZoneId.systemDefault()).format(hourFormat),
                     onClick = { actions.openTask(entry.task.localId) }, onCompletedChange = { complete(entry.task, it) })
             }
-        }
+        } }
     }
     if (state.completed.isNotEmpty()) {
-        item(key = "h-completed") { SectionTitle(stringResource(R.string.today_completed)) }
+        item(key = "h-completed") { AnimatedItem { SectionTitle(stringResource(R.string.today_completed)) } }
         items(state.completed, key = { "done-${it.localId}" }) { task ->
-            TaskCard(task, stringResource(R.string.today_completed_label), onClick = { actions.openTask(task.localId) }, onCompletedChange = { complete(task, it) })
+            AnimatedItem { TaskCard(task, stringResource(R.string.today_completed_label), onClick = { actions.openTask(task.localId) }, onCompletedChange = { complete(task, it) }) }
         }
     }
 }

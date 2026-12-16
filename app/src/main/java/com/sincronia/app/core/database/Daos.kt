@@ -4,6 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Upsert
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -122,3 +125,95 @@ interface SyncMetaDao {
     @Query("DELETE FROM sync_meta WHERE accountId = :accountId AND `key` = :key")
     suspend fun delete(accountId: String, key: String)
 }
+
+/** Sprint 4: habits and the days they were done. */
+@Dao
+interface HabitDao {
+    @Query("SELECT * FROM habits ORDER BY position, id") fun observeHabits(): Flow<List<HabitEntity>>
+    @Query("SELECT * FROM habits ORDER BY position, id") suspend fun habits(): List<HabitEntity>
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM habits") suspend fun nextPosition(): Int
+    @Insert suspend fun insert(habit: HabitEntity): Long
+    @Update suspend fun update(habit: HabitEntity)
+    @Query("DELETE FROM habits WHERE id = :id") suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM habit_checks WHERE date BETWEEN :from AND :to")
+    fun observeChecks(from: LocalDate, to: LocalDate): Flow<List<HabitCheckEntity>>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun check(check: HabitCheckEntity)
+    @Query("DELETE FROM habit_checks WHERE habitId = :habitId AND date = :date")
+    suspend fun uncheck(habitId: Long, date: LocalDate)
+}
+
+/** Sprint 7: goals of the Metas mode and the habits attached to them. */
+@Dao
+interface GoalDao {
+    @Query("SELECT * FROM goals ORDER BY position, id") fun observeGoals(): Flow<List<GoalEntity>>
+    @Query("SELECT * FROM goal_habits") fun observeLinks(): Flow<List<GoalHabitEntity>>
+    @Query("SELECT * FROM goals WHERE id = :id") suspend fun goal(id: Long): GoalEntity?
+    @Query("SELECT * FROM goal_habits WHERE goalId = :goalId") suspend fun links(goalId: Long): List<GoalHabitEntity>
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM goals") suspend fun nextPosition(): Int
+    @Insert suspend fun insert(goal: GoalEntity): Long
+    @Update suspend fun update(goal: GoalEntity)
+    @Query("DELETE FROM goals WHERE id = :id") suspend fun delete(id: Long)
+    @Upsert suspend fun link(link: GoalHabitEntity)
+    @Query("DELETE FROM goal_habits WHERE goalId = :goalId AND habitId = :habitId") suspend fun unlink(goalId: Long, habitId: Long)
+    @Query("DELETE FROM goal_habits WHERE goalId = :goalId") suspend fun unlinkAll(goalId: Long)
+
+    /** Saves a goal and its habits together: a new goal gets an id, an existing one has its habits replaced. */
+    @Transaction
+    suspend fun save(goal: GoalEntity, links: List<GoalHabitEntity>): Long {
+        val id = if (goal.id == 0L) insert(goal.copy(position = nextPosition())) else goal.id.also { update(goal) }
+        unlinkAll(id)
+        links.forEach { link(it.copy(goalId = id)) }
+        return id
+    }
+}
+
+/** Sprint 8: the XP ledger. */
+@Dao
+interface XpDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAll(entries: List<XpLedgerEntity>)
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM xp_ledger WHERE ownerId = :owner") fun observeTotal(owner: String): Flow<Int>
+    @Query("SELECT * FROM xp_ledger WHERE ownerId = :owner AND date >= :from ORDER BY date DESC")
+    fun observeSince(owner: String, from: LocalDate): Flow<List<XpLedgerEntity>>
+    @Query("SELECT * FROM xp_ledger WHERE ownerId = :owner AND source = :source")
+    suspend fun bySource(owner: String, source: String): List<XpLedgerEntity>
+    @Query("SELECT refId FROM xp_ledger WHERE ownerId = :owner AND source = :source")
+    fun observeRefIds(owner: String, source: String): Flow<List<Long>>
+
+    /** Sprint 8 (part 3): completed tasks of the given accounts, with what each one is worth. */
+    @Query(
+        "SELECT x.id AS refId, x.value AS value, t.completedAt AS completedAt FROM tasks t " +
+            "JOIN task_xp x ON x.taskLocalId = t.localId " +
+            "WHERE t.status = 'completed' AND t.completedAt IS NOT NULL AND t.deleted = 0 AND t.accountId IN (:accounts)",
+    )
+    fun observeCompletedTasks(accounts: List<String>): Flow<List<CompletedTaskXp>>
+
+    /** Value of every task seen on this phone (task localId to 5 or 10), for the badge on the card. */
+    @Query("SELECT * FROM task_xp") fun observeTaskValues(): Flow<List<TaskXpEntity>>
+}
+
+/** Sprint 10: events marked as "Dia importante" (local only). */
+@Dao
+interface ImportantDao {
+    @Query("SELECT eventLocalId FROM important_events WHERE accountId = :accountId")
+    fun observe(accountId: String): Flow<List<String>>
+    @Query("SELECT COUNT(*) > 0 FROM important_events WHERE accountId = :accountId AND eventLocalId = :eventLocalId")
+    suspend fun isImportant(accountId: String, eventLocalId: String): Boolean
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun mark(entity: ImportantEventEntity)
+    @Query("DELETE FROM important_events WHERE accountId = :accountId AND eventLocalId = :eventLocalId")
+    suspend fun unmark(accountId: String, eventLocalId: String)
+    @Query("DELETE FROM important_events WHERE accountId = :accountId") suspend fun deleteAccount(accountId: String)
+}
+
+/** Sprint 12: the daily roulette (one choice per account and day). */
+@Dao
+interface DailySpinDao {
+    @Query("SELECT * FROM daily_spin WHERE ownerId = :owner ORDER BY date")
+    fun observe(owner: String): Flow<List<DailySpinEntity>>
+    @Query("SELECT * FROM daily_spin WHERE ownerId = :owner ORDER BY date") suspend fun all(owner: String): List<DailySpinEntity>
+    /** IGNORE: a second choice for the same day is never written (the first one wins). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun choose(spin: DailySpinEntity): Long
+    @Query("UPDATE daily_spin SET seen = 1 WHERE ownerId = :owner AND date = :date")
+    suspend fun markSeen(owner: String, date: LocalDate)
+}
+

@@ -2,6 +2,7 @@ package com.sincronia.app.core.database
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.time.Instant
@@ -140,3 +141,121 @@ data class SyncMetaEntity(
     val accountId: String,
     val value: String,
 )
+
+/**
+ * Sprint 4: a daily habit, kept only on this phone (never sent to Google).
+ * It counts in the grid from [createdOn] on, so a new habit does not empty the days before it.
+ */
+@Entity(tableName = "habits")
+data class HabitEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdOn: LocalDate,
+    val position: Int,
+)
+
+/** Sprint 4: the habit [habitId] was done on [date]. Deleting the habit deletes its days. */
+@Entity(
+    tableName = "habit_checks",
+    primaryKeys = ["habitId", "date"],
+    foreignKeys = [ForeignKey(entity = HabitEntity::class, parentColumns = ["id"], childColumns = ["habitId"],
+        onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["date"])],
+)
+data class HabitCheckEntity(
+    val habitId: Long,
+    val date: LocalDate,
+)
+
+/**
+ * Sprint 7: a goal of the Metas mode. It always has habits attached ([GoalHabitEntity]), each with its own
+ * target in times. [period] is `MONTHLY` (starts again on day 1, a result per month) or `OPEN` (no end date:
+ * counts from [startDate] until every habit reaches its target or the goal is archived). Progress is never
+ * stored: it comes from `habit_checks`.
+ */
+@Entity(tableName = "goals")
+data class GoalEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val period: String,
+    val startDate: LocalDate,
+    val archived: Boolean = false,
+    val position: Int,
+)
+
+/** Sprint 7: the habit [habitId] counts for the goal [goalId], which wants it [targetCount] times. */
+@Entity(
+    tableName = "goal_habits",
+    primaryKeys = ["goalId", "habitId"],
+    foreignKeys = [
+        ForeignKey(entity = GoalEntity::class, parentColumns = ["id"], childColumns = ["goalId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = HabitEntity::class, parentColumns = ["id"], childColumns = ["habitId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index(value = ["habitId"])],
+)
+data class GoalHabitEntity(
+    val goalId: Long,
+    val habitId: Long,
+    val targetCount: Int,
+)
+
+/**
+ * Sprint 8: XP already earned for good. A day is written when it locks (two days later), so unmarking
+ * today or yesterday still takes XP back, and deleting a habit later does not. The same thing is never
+ * paid twice (unique owner + day + source + reference).
+ * [ownerId] is the Google `sub` of the account the XP belongs to ("demo" in demonstration mode), never the
+ * e-mail (decision of 12/12: XP stays on the phone but tied to the account, so a level cannot move to
+ * another account).
+ */
+@Entity(tableName = "xp_ledger", indices = [Index(value = ["ownerId", "date", "source", "refId"], unique = true)])
+data class XpLedgerEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val ownerId: String,
+    val date: LocalDate,
+    val source: String,
+    val refId: Long,
+    val amount: Int,
+)
+
+/**
+ * Sprint 8 (part 3): what each task is worth, 5 or 10 XP, drawn once when the task is first seen on this
+ * phone: created in the app or arriving from Google in the sync (answer 2 of 12/12). A SQLite trigger on
+ * `tasks` draws it ([TASK_XP_TRIGGER]), so no write path can forget it. Only on the phone; never sent to
+ * Google. [id] is the `refId` of the XP in `xp_ledger` (the task's own id is text).
+ */
+@Entity(tableName = "task_xp", indices = [Index(value = ["taskLocalId"], unique = true)])
+data class TaskXpEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskLocalId: String,
+    val value: Int,
+)
+
+/** A completed task with its XP value, read by the XP rules. */
+data class CompletedTaskXp(val refId: Long, val value: Int, val completedAt: java.time.Instant)
+
+/**
+ * Sprint 10: an event the user marked as "Dia importante". Local only, like the alarms: it never goes to
+ * Google. Up to 3 important events on a day make the gold ring of the Agenda calendar stronger.
+ */
+@Entity(tableName = "important_events", primaryKeys = ["accountId", "eventLocalId"])
+data class ImportantEventEntity(
+    val accountId: String,
+    val eventLocalId: String,
+)
+
+/**
+ * Sprint 12 (request of 15/12): the daily roulette. One row per account and day, written the moment the user
+ * chooses: [choice] is SPIN or DECLINE, [prize] the multiplier drawn in hundredths (null when declined), and
+ * [seen] whether "Retire seu bônus!" was tapped (if the app closes during the spin, the prize is shown again
+ * on the next open, never drawn again). Like the XP, it belongs to the account ([ownerId] is the Google `sub`
+ * or "demo") and stays on the phone.
+ */
+@Entity(tableName = "daily_spin", primaryKeys = ["ownerId", "date"])
+data class DailySpinEntity(
+    val ownerId: String,
+    val date: LocalDate,
+    val choice: String,
+    val prize: Int?,
+    val seen: Boolean,
+)
+

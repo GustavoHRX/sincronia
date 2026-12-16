@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sprint 8 (parte 2): personagem do tema Retrô (bonequinho de pixel). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M9,2h6v6H9zM7,9h10v6H7zM4,9h3v4H4zM17,9h3v4h-3zM8,15h3v7H8zM13,15h3v7h-3z" />
+</vector>

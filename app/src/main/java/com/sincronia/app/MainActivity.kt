@@ -1,5 +1,6 @@
 package com.sincronia.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.ComponentActivity
@@ -22,13 +23,17 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var accountStore: AccountStore
     @Inject lateinit var settings: com.sincronia.app.data.settings.SettingsRepository
 
+    /** Sprint 9: mode asked by the widget, handled by the NavHost (it also works with the app already open). */
+    private val requestedMode = kotlinx.coroutines.flow.MutableStateFlow<com.sincronia.app.data.settings.AppMode?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openRequestedMode(intent)
         setContent {
             SincronIATheme {
-                SincroniaNavHost(demoPreferences, accountStore, settings)
+                SincroniaNavHost(demoPreferences, accountStore, settings, requestedMode) { requestedMode.value = null }
             }
         }
         lifecycleScope.launch {
@@ -38,5 +43,23 @@ class MainActivity : ComponentActivity() {
                 SyncScheduler.scheduleAlarmRefresh(this@MainActivity)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRequestedMode(intent)
+    }
+
+    /** Sprint 9: the widget opens the app in Agenda or Hábitos; the mode is the same setting the top bar changes. */
+    private fun openRequestedMode(intent: Intent?) {
+        val mode = intent?.getStringExtra(EXTRA_OPEN_MODE)?.let { name ->
+            com.sincronia.app.data.settings.AppMode.entries.firstOrNull { it.name == name }
+        } ?: return
+        intent.removeExtra(EXTRA_OPEN_MODE)
+        requestedMode.value = mode
+    }
+
+    companion object {
+        const val EXTRA_OPEN_MODE = "com.sincronia.app.OPEN_MODE"
     }
 }

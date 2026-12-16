@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,6 +31,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
@@ -72,9 +79,9 @@ import java.time.format.DateTimeFormatter
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 private val dateTimeFormat = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm")
 
-/** F10: account, alarms, sync, permissions, battery and diagnostics. */
+/** F10: account, alarms, sync, permissions, battery and diagnostics. Sprint 3: shown as the Perfil screen. */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onOpenThemes: () -> Unit = {}, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val photo by viewModel.photo.collectAsState()
     val context = LocalContext.current
@@ -95,7 +102,16 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.nav_settings), style = MaterialTheme.typography.headlineMedium)
+        // Sprint 3: Ajustes now lives inside Perfil, opened from the avatar in the top bar.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
+            }
+            Text(stringResource(R.string.profile_title), style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() })
+        }
+        // Sprint 8: level, prestige ("um botão especial" on the user's page), themes and XP history.
+        com.sincronia.app.ui.levels.LevelCard(onOpenThemes)
 
         Section(R.string.settings_account)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -228,14 +244,19 @@ private fun Choices(options: List<Int>, selected: Int, onPick: (Int) -> Unit, la
 
 @Composable
 private fun Avatar(photo: androidx.compose.ui.graphics.ImageBitmap?, name: String?) {
-    val modifier = Modifier.size(56.dp).clip(CircleShape)
+    // Sprint 3: square, like the avatar in the top bar.
+    val modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp))
     if (photo != null) {
         Image(photo, contentDescription = stringResource(R.string.settings_photo), modifier = modifier,
             contentScale = ContentScale.Crop)
     } else {
         Box(modifier.background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-            Text(name?.firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer)
+            val initial = name?.firstOrNull()?.uppercase()
+            if (initial != null) {
+                Text(initial, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            } else {
+                Icon(painterResource(R.drawable.ic_person), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
         }
     }
 }

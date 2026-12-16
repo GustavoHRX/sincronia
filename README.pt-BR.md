@@ -28,7 +28,7 @@ Os lembretes do Google Agenda passam despercebidos: um som de notificação, uma
 - Desligar o alarme de uma **série recorrente inteira** de uma vez.
 - **Hábitos:** calendário do mês no estilo do GitHub, em que cada dia escurece conforme você cumpre mais hábitos. Dias perfeitos ganham um anel dourado, e as sequências ficam ligadas.
 - **Metas:** "treinar 12 vezes no mês" ou "ler 30 vezes", com um ou mais hábitos anexados; mensais ou sem data limite.
-- **XP e níveis:** hábitos, dias perfeitos, sequências, metas e tarefas dão XP. A cada 10 níveis, um **prestígio** libera um de 11 temas visuais (Natureza, Retrô, Espaço, Oceano…), com animações e sons próprios.
+- **XP e níveis:** hábitos, dias perfeitos, sequências, metas e tarefas dão XP. A cada 10 níveis, um **prestígio** libera um de 11 temas visuais (Natureza, Retrô, Espaço, Oceano…), com animações e sons próprios. Ao subir de nível, um brilho em degradê vem do canto superior direito da tela, nas cores do tema.
 - **Roleta diária de XP:** uma vez por dia, gire por um multiplicador de 0,5x a 2x, ou recuse e aumente um pequeno bônus do semestre.
 - **Widget na tela inicial** com duas abas: a agenda de hoje (conclua tarefas ali mesmo) e os hábitos de hoje (marque direto).
 - **Funciona offline**: as mudanças ficam numa fila e sobem sozinhas quando a internet volta.

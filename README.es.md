@@ -30,7 +30,7 @@ Los recordatorios de Google Calendar pasan desapercibidos: un sonido de notifica
 - Desactivar la alarma de una **serie recurrente completa** de una sola vez.
 - **Hábitos:** un calendario del mes al estilo de GitHub, donde cada día se oscurece a medida que cumples más hábitos. Los días perfectos reciben un anillo dorado y las rachas quedan unidas.
 - **Metas:** "entrenar 12 veces este mes" o "leer 30 veces", con uno o más hábitos asociados; mensuales o sin fecha límite.
-- **XP y niveles:** hábitos, días perfectos, rachas, metas y tareas dan XP. Cada 10 niveles, un **prestigio** desbloquea uno de 11 temas visuales (Naturaleza, Retro, Espacio, Océano…), con animaciones y sonidos propios.
+- **XP y niveles:** hábitos, días perfectos, rachas, metas y tareas dan XP. Cada 10 niveles, un **prestigio** desbloquea uno de 11 temas visuales (Naturaleza, Retro, Espacio, Océano…), con animaciones y sonidos propios. Al subir de nivel, un brillo en degradado llega desde la esquina superior derecha de la pantalla, con los colores del tema.
 - **Ruleta diaria de XP:** una vez al día, gira por un multiplicador de 0,5x a 2x, o recházalo y haz crecer un pequeño bono del semestre.
 - **Widget en la pantalla de inicio** con dos pestañas: la agenda de hoy (completa tareas ahí mismo) y los hábitos de hoy (márcalos directamente).
 - **Funciona sin conexión**: los cambios esperan en una cola y se suben solos cuando vuelve internet.

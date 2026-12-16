@@ -30,7 +30,7 @@ Google Calendar reminders are easy to miss: a notification sound, a vibration, a
 - Turn off the alarm of a **whole recurring series** at once.
 - **Habits:** a GitHub-style month calendar where each day gets darker as you complete more habits. Perfect days get a golden ring, and streaks are linked.
 - **Goals:** "work out 12 times this month" or "read 30 times", with one or more habits attached; monthly or with no deadline.
-- **XP and levels:** habits, perfect days, streaks, goals and tasks give XP. Every 10 levels a **prestige** unlocks one of 11 visual themes (Nature, Retro, Space, Ocean…), with their own animations and sounds.
+- **XP and levels:** habits, perfect days, streaks, goals and tasks give XP. Every 10 levels a **prestige** unlocks one of 11 visual themes (Nature, Retro, Space, Ocean…), with their own animations and sounds. Going up a level lights a glow that comes from the top-right corner of the screen, in the colors of the theme.
 - **Daily XP roulette:** once a day, spin for a multiplier from 0.5x to 2x, or decline it and grow a small semester bonus.
 - **Home screen widget** with two tabs: today's agenda (complete tasks right there) and today's habits (tick them off).
 - **Offline first**: changes wait in a queue and go up by themselves when the internet is back.

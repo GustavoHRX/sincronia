@@ -297,3 +297,7 @@ Formato: data · decisão · motivo.
 ## 15/12/2026 · Sprint 13: app em pt-BR e inglês
 **Decisão:** o `values/strings.xml` continua em pt-BR (regra 7 da seção 11 da especificação) e o inglês entra em `values-en/`. Datas saem de esqueletos do Android (`DateFormat.getBestDateTimePattern`) com o idioma atual, e não mais de padrões fixos com `Locale("pt-BR")`. O app declara pt-BR e inglês no `localeConfig`, para o idioma por app do Android 13+. Horários continuam em 24 h nas duas línguas.
 **Motivo:** pedido do dono do projeto de uma versão em inglês. Manter o pt-BR como padrão não mexe no que o dono do projeto usa; um celular em outro idioma (nem pt nem en) vê pt-BR, o que pode mudar quando o app for publicado.
+
+## 16/12/2026 · Sprint 14: brilho no canto ao subir de nível
+**Decisão:** ao subir de nível, um degradê radial sai do canto superior direito da tela, nas cores do anel do tema da comemoração, e dura os mesmos 2,6 s do cartão "Nível N!", que continua junto. Não recebe toques e não tem texto.
+**Motivo:** pedido do dono do projeto de uma animação vinda do canto da tela ao subir de nível. As cores seguem a regra dos temas (o tema muda o estilo da comemoração, não as cores do app).

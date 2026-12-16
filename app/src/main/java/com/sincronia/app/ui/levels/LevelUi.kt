@@ -296,9 +296,11 @@ fun CelebrationHost(viewModel: LevelViewModel = hiltViewModel()) {
         val skin = state.celebrationSkin
         LaunchedEffect(state.level) {
             CelebrationSound.play(context, skin.style.sound, state.celebrationSound)
-            delay(2_600)
+            delay(CornerGlowFrame.DURATION_MS.toLong())
             viewModel.markSeen(state.level, state.prestiges)
         }
+        // Sprint 14: the gradient from the top-right corner, under the card.
+        CornerGlow(skin.style.ringColors, key = state.level, modifier = Modifier.fillMaxSize())
         LevelUpToast(state.level, state.nextSkin, skin.style.celebration)
     }
 }

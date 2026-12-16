@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="SincronIA: alarmes de verdade para o Google Agenda e o Google Tasks. Feito com o Claude." width="100%">
+<img src="docs/assets/banner.svg" alt="SincronIA: alarmes de verdade para o Google Agenda e o Google Tasks, com hábitos, metas e níveis. Feito com o Claude." width="100%">
 
 **Agenda Android com alarme de verdade, sincronizada nos dois sentidos com o Google Agenda e o Google Tasks.**
 
@@ -18,19 +18,41 @@ Os lembretes do Google Agenda passam despercebidos: um som de notificação, uma
 
 ## Funcionalidades
 
-- Tela **Hoje**: saudação, tarefas atrasadas, itens de dia inteiro, linha do tempo com a marca "agora" e tarefas concluídas no dia.
-- **Agenda** (faixa da semana + lista do dia) e **Tarefas** (todas as listas do Google Tasks, com subtarefas).
-- **Criar, editar e excluir** eventos e tarefas, com sincronização nos dois sentidos.
+- **Três modos, a um toque de distância:** **Agenda** (azul), **Hábitos** (verde) e **Metas** (amarelo). Toque ou arraste o título para trocar.
+- Tela **Hoje**: saudação, seu nível, tarefas atrasadas, itens de dia inteiro, linha do tempo com a marca de "agora" e tarefas concluídas hoje.
+- **Agenda** como calendário do mês, com um pontinho colorido por conta, e **Tarefas** (todas as suas listas do Google Tasks, com subtarefas).
+- **Criar, editar e excluir** eventos e tarefas, com sincronização nos dois sentidos. Até **3 contas Google**, cada uma com a sua cor.
+- **Dias importantes:** marque um evento como importante e o dia ganha um anel dourado no calendário.
 - **Alarme de verdade**: tela cheia com o celular bloqueado, notificação com Soneca/Dispensar com o celular em uso, som no silencioso; os alarmes continuam depois de reiniciar, atualizar o app ou mudar de fuso.
 - Desligar o alarme de uma **série recorrente inteira** de uma vez.
+- **Hábitos:** calendário do mês no estilo do GitHub, em que cada dia escurece conforme você cumpre mais hábitos. Dias perfeitos ganham um anel dourado, e as sequências ficam ligadas.
+- **Metas:** "treinar 12 vezes no mês" ou "ler 30 vezes", com um ou mais hábitos anexados; mensais ou sem data limite.
+- **XP e níveis:** hábitos, dias perfeitos, sequências, metas e tarefas dão XP. A cada 10 níveis, um **prestígio** libera um de 11 temas visuais (Natureza, Retrô, Espaço, Oceano…), com animações e sons próprios.
+- **Roleta diária de XP:** uma vez por dia, gire por um multiplicador de 0,5x a 2x, ou recuse e aumente um pequeno bônus do semestre.
+- **Widget na tela inicial** com duas abas: a agenda de hoje (conclua tarefas ali mesmo) e os hábitos de hoje (marque direto).
 - **Funciona offline**: as mudanças ficam numa fila e sobem sozinhas quando a internet volta.
 - Ajustes: alarme padrão para novos eventos, soneca, som do alarme, lembrete diário das tarefas sem hora, intervalo de sincronização, atalhos de permissão e um diagnóstico exportável sem dados pessoais.
+
+## Telas
+
+<div align="center">
+
+| **Hoje** | **Agenda** | **Hábitos** |
+|:---:|:---:|:---:|
+| <img src="docs/assets/screens/hoje.png" width="220" alt="Hoje"> | <img src="docs/assets/screens/agenda.png" width="220" alt="Agenda"> | <img src="docs/assets/screens/habitos.png" width="220" alt="Hábitos"> |
+| **Metas** | **Perfil e nível** | **Roleta diária** |
+| <img src="docs/assets/screens/metas.png" width="220" alt="Metas"> | <img src="docs/assets/screens/perfil.png" width="220" alt="Perfil e nível"> | <img src="docs/assets/screens/roleta.png" width="220" alt="Roleta diária"> |
+
+<sub>Modo demonstração, com dados de exemplo.</sub>
+
+</div>
 
 ## Privacidade
 
 - **Sem servidor.** O app fala direto com as APIs do Google Agenda e do Google Tasks; não existe servidor do SincronIA.
 - Só dois escopos: `calendar.events` e `tasks`. Sem API key e sem client secret.
 - Os dados ficam no celular (Room + DataStore). O backup do Android está desligado, e os logs nunca têm token, e-mail ou título de evento.
+- Hábitos, metas, XP e a roleta ficam **só no celular** e nunca vão para o Google. Os níveis ficam ligados ao ID Google da conta, nunca ao e-mail.
 - "Desconectar" revoga o acesso, cancela os alarmes e apaga os dados locais.
 
 ## Em breve na Google Play
@@ -43,7 +65,7 @@ Os lembretes do Google Agenda passam despercebidos: um som de notificação, uma
 2. Permita as **notificações** e os **alarmes em tela cheia** quando o app pedir. Se faltar alguma, uma faixa na **Hoje** mostra o atalho.
 3. Seus eventos e tarefas aparecem em **Hoje**, **Agenda** e **Tarefas**. Puxe a Hoje para baixo para sincronizar na hora.
 4. Toque em **+** para criar um evento ou uma tarefa e escolha quando o alarme toca: na hora ou alguns minutos antes (na tarefa, um horário).
-5. Quando o alarme tocar, toque em **Soneca** ou **Dispensar**. Em **Ajustes** você muda o alarme padrão, a soneca, o som e o intervalo de sincronização.
+5. Quando o alarme tocar, toque em **Soneca** ou **Dispensar**. Em **Perfil** (o avatar no canto de cima) você muda o alarme padrão, a soneca, o som e o intervalo de sincronização.
 
 > 💡 Para os alarmes e a sincronização nunca atrasarem, deixe o uso de bateria do app como **Sem restrições** nas configurações do celular.
 
@@ -71,7 +93,7 @@ cd sincronia
 
 ## Tecnologias
 
-Kotlin · Jetpack Compose + Material 3 · Hilt · Room · DataStore · WorkManager · Retrofit + OkHttp + kotlinx.serialization · Credential Manager + `AuthorizationClient` · `AlarmManager.setAlarmClock()`
+Kotlin · Jetpack Compose + Material 3 · Hilt · Room · DataStore · WorkManager · Retrofit + OkHttp + kotlinx.serialization · Credential Manager + `AuthorizationClient` · `AlarmManager.setAlarmClock()` · Jetpack Glance
 
 ```
 app/src/main/java/com/sincronia/app/
@@ -79,7 +101,8 @@ app/src/main/java/com/sincronia/app/
 ├── core/        login, banco (Room), rede (APIs do Google), cálculo dos alarmes, log
 ├── data/        repositórios, sincronização (fila + download), ajustes, dados de demonstração
 ├── navigation/  navegação
-└── ui/          Hoje, Agenda, Tarefas, editor, ajustes, onboarding, permissões
+├── ui/          Hoje, Agenda, Tarefas, Hábitos, Metas, níveis e temas, roleta diária, editor, perfil, onboarding
+└── widget/      widget da tela inicial (Glance)
 ```
 
 ## Documentação

@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.levels
 
+import com.sincronia.app.core.i18n.AppDates
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -76,14 +77,12 @@ import com.sincronia.app.ui.shell.accent
 import com.sincronia.app.ui.theme.GoldDeep
 import com.sincronia.app.ui.theme.GoldLight
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
-private val ptBr = Locale.forLanguageTag("pt-BR")
-private val dayFormat = DateTimeFormatter.ofPattern("EEE, d/M", ptBr)
-private val startFormat = DateTimeFormatter.ofPattern("d/M/yyyy", ptBr)
+private val dayFormat: DateTimeFormatter get() = AppDates.skeleton("EEEdM")
+private val startFormat: DateTimeFormatter get() = AppDates.skeleton("dMy")
 
 /** Theme whose look the next celebration uses (answer of 12/12): the next one if it is built, Padrão otherwise. */
 private val LevelState.celebrationSkin: AppSkin get() = nextSkin?.takeIf { it.available } ?: AppSkin.DEFAULT
@@ -134,8 +133,8 @@ fun LevelCard(onOpenThemes: () -> Unit, viewModel: LevelViewModel = hiltViewMode
             )
             // Sprint 12: today's multiplier (roulette + semester bonus), when it is not 1x.
             if (state.todayMultiplier != 100 || state.semesterBonus > 0) {
-                Text(stringResource(R.string.level_multiplier_today, SpinRules.multiplierLabel(state.todayMultiplier),
-                    SpinRules.bonusLabel(state.semesterBonus)), style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.level_multiplier_today, SpinRules.multiplierLabel(state.todayMultiplier, AppDates.decimalSeparator()),
+                    SpinRules.bonusLabel(state.semesterBonus, AppDates.decimalSeparator())), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.provisional > 0) {

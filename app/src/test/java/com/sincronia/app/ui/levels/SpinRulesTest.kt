@@ -82,4 +82,12 @@ class SpinRulesTest {
         assertEquals("1,5x", SpinRules.multiplierLabel(150))
         assertEquals("1x", SpinRules.multiplierLabel(100))
     }
+
+    @Test
+    fun labelsUseTheDecimalSeparatorOfTheLanguage() {
+        assertEquals("1.25x", SpinRules.label(SpinPrize.PLUS_QUARTER, '.'))
+        assertEquals("+0.03x", SpinRules.bonusLabel(3, '.'))
+        assertEquals("2.03x", SpinRules.multiplierLabel(203, '.'))
+        assertEquals("1.5x", SpinRules.multiplierLabel(150, '.'))
+    }
 }

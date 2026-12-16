@@ -77,26 +77,27 @@ object SpinRules {
     fun shouldAsk(day: LocalDate, time: LocalTime, spins: Collection<DaySpin>): Boolean =
         !time.isBefore(OPENS_AT) && spins.none { it.date == day }
 
-    /** "2x", "1,25x", "−0,25x" (the prize as the user sees it: what it adds to or takes from 1x). */
-    fun label(prize: SpinPrize): String = when (prize) {
+    /** "2x", "1,25x", "−0,25x" (the prize as the user sees it: what it adds to or takes from 1x). [decimal] is ',' or '.'. */
+    fun label(prize: SpinPrize, decimal: Char = ','): String = when (prize) {
         SpinPrize.DOUBLE -> "2x"
-        SpinPrize.PLUS_QUARTER -> "1,25x"
+        SpinPrize.PLUS_QUARTER -> "1${decimal}25x"
         SpinPrize.NORMAL -> "1x"
-        SpinPrize.MINUS_QUARTER -> "−0,25x"
-        SpinPrize.MINUS_HALF -> "−0,50x"
+        SpinPrize.MINUS_QUARTER -> "−0${decimal}25x"
+        SpinPrize.MINUS_HALF -> "−0${decimal}50x"
     }
 
     /** "+0,03x" for 3 hundredths. */
-    fun bonusLabel(hundredths: Int): String = "+" + "%d,%02dx".format(hundredths / 100, hundredths % 100)
+    fun bonusLabel(hundredths: Int, decimal: Char = ','): String =
+        "+" + "%d%c%02dx".format(hundredths / 100, decimal, hundredths % 100)
 
     /** "2,03x" for 203 hundredths, "1,25x" for 125, "1x" for 100. */
-    fun multiplierLabel(hundredths: Int): String {
+    fun multiplierLabel(hundredths: Int, decimal: Char = ','): String {
         val whole = hundredths / 100
         val cents = hundredths % 100
         return when {
             cents == 0 -> "${whole}x"
-            cents % 10 == 0 -> "$whole,${cents / 10}x"
-            else -> "%d,%02dx".format(whole, cents)
+            cents % 10 == 0 -> "$whole$decimal${cents / 10}x"
+            else -> "%d%c%02dx".format(whole, decimal, cents)
         }
     }
 }

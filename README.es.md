@@ -16,11 +16,12 @@
 
 Los recordatorios de Google Calendar pasan desapercibidos: un sonido de notificación, una vibración y listo. SincronIA convierte tus eventos y tareas en **alarmas que de verdad te despiertan**: a pantalla completa sobre la pantalla de bloqueo, sonando incluso en modo silencio y en "No molestar", con Posponer y Descartar. Todo lo que creas o editas en la app vuelve a Google, y todo lo que cambias en Google aparece en la app.
 
-> **Nota:** por ahora la interfaz de la app está en portugués de Brasil. ¡Traducirla es una contribución muy bienvenida!
+> **Nota:** la app está en **portugués de Brasil e inglés** y sigue el idioma del teléfono (en Android 13+ también puedes elegirlo solo para la app). ¡Traducirla a otros idiomas es una contribución muy bienvenida!
 
 ## Funciones
 
 - **Tres modos, a un toque:** **Agenda** (azul), **Hábitos** (verde) y **Metas** (amarillo). Toca o desliza el título para cambiar.
+- **Dos idiomas:** portugués de Brasil e inglés, también en las fechas ("terça-feira, 15 de dezembro" / "Tuesday, December 15").
 - Pantalla **Hoy**: saludo, tu nivel, tareas atrasadas, elementos de todo el día, una línea de tiempo con la marca de "ahora" y las tareas completadas hoy.
 - **Agenda** como calendario del mes, con un punto de color por cuenta, y **Tareas** (todas tus listas de Google Tasks, con subtareas).
 - **Crear, editar y eliminar** eventos y tareas, con sincronización en ambos sentidos. Hasta **3 cuentas de Google**, cada una con su color.
@@ -41,9 +42,13 @@ Los recordatorios de Google Calendar pasan desapercibidos: un sonido de notifica
 
 | **Hoy** | **Agenda** | **Hábitos** |
 |:---:|:---:|:---:|
-| <img src="docs/assets/screens/hoje.png" width="220" alt="Hoy"> | <img src="docs/assets/screens/agenda.png" width="220" alt="Agenda"> | <img src="docs/assets/screens/habitos.png" width="220" alt="Hábitos"> |
+| <img src="docs/assets/screens/en/hoje.png" width="220" alt="Hoy"> | <img src="docs/assets/screens/en/agenda.png" width="220" alt="Agenda"> | <img src="docs/assets/screens/en/habitos.png" width="220" alt="Hábitos"> |
 | **Metas** | **Perfil y nivel** | **Ruleta diaria** |
-| <img src="docs/assets/screens/metas.png" width="220" alt="Metas"> | <img src="docs/assets/screens/perfil.png" width="220" alt="Perfil y nivel"> | <img src="docs/assets/screens/roleta.png" width="220" alt="Ruleta diaria"> |
+| <img src="docs/assets/screens/en/metas.png" width="220" alt="Metas"> | <img src="docs/assets/screens/en/perfil.png" width="220" alt="Perfil y nivel"> | <img src="docs/assets/screens/en/roleta.png" width="220" alt="Ruleta diaria"> |
+
+**En portugués:**
+
+<img src="docs/assets/screens/pt-BR/hoje.png" width="160" alt="En portugués 1"> <img src="docs/assets/screens/pt-BR/habitos.png" width="160" alt="En portugués 2"> <img src="docs/assets/screens/pt-BR/roleta.png" width="160" alt="En portugués 3">
 
 <sub>Modo demostración, con datos de ejemplo.</sub>
 

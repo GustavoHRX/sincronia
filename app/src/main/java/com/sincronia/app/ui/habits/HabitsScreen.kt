@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.habits
 
+import com.sincronia.app.core.i18n.AppDates
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -87,14 +88,12 @@ import com.sincronia.app.ui.components.slideSideways
 import com.sincronia.app.ui.shell.accent
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-private val ptBr = Locale.forLanguageTag("pt-BR")
-private val monthFormat = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", ptBr)
-private val dayFormat = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", ptBr)
-private val cellDateFormat = DateTimeFormatter.ofPattern("d 'de' MMMM", ptBr)
+private val monthFormat: DateTimeFormatter get() = AppDates.skeleton("MMMMy")
+private val dayFormat: DateTimeFormatter get() = AppDates.skeleton("EEEEdMMMM")
+private val cellDateFormat: DateTimeFormatter get() = AppDates.skeleton("dMMMM")
 
 /** How long the green takes to rise in a day square. */
 private const val FILL_MS = 350
@@ -216,7 +215,7 @@ private fun MonthHeader(state: HabitsUiState, onPrevious: () -> Unit, onNext: ()
                 modifier = Modifier.weight(1f),
                 label = "monthTitle",
             ) { month ->
-                Text(month.atDay(1).format(monthFormat).replaceFirstChar { it.titlecase(ptBr) },
+                Text(month.atDay(1).format(monthFormat).let(AppDates::capitalize),
                     Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center)
             }
@@ -525,7 +524,7 @@ private fun DayCell(day: LocalDate, state: HabitsUiState, size: Dp, shine: () ->
 @Composable
 private fun DayTitle(state: HabitsUiState) {
     val title = if (state.selected == state.today) stringResource(R.string.habits_today)
-        else state.selected.format(dayFormat).replaceFirstChar { it.titlecase(ptBr) }
+        else state.selected.format(dayFormat).let(AppDates::capitalize)
     AnimatedContent(targetState = title, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
         label = "dayTitle") { text ->
         Text(text, Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp).semantics { heading() },

@@ -367,7 +367,7 @@ Paleta **azul, azul claro e branco**, Material 3, cantos arredondados, visual li
 4. **Não** usar API key, client secret nem escopos além de `https://www.googleapis.com/auth/calendar.events` e `https://www.googleapis.com/auth/tasks` (sempre a URL completa em `Scope(...)`). **Não** chamar `calendars.get` nem `calendarList` (exigem outros escopos): fuso e lembretes padrão vêm na resposta de `events.list`.
 5. **Não** usar `applicationIdSuffix` no build debug: o cliente OAuth Android está registrado para `com.sincronia.app`.
 6. **Não** usar `GoogleSignInClient`, `androidx.room3` nem versões alpha/beta/RC. **Não** adicionar backend, iOS ou web.
-7. Toda string visível ao usuário vai em `res/values/strings.xml`, em pt-BR.
+7. Toda string visível ao usuário vai em `res/values/strings.xml` (pt-BR) e em `res/values-en/strings.xml` (inglês, desde a Sprint 13).
 8. Registre decisões e desvios desta especificação em `docs/DECISOES.md` (data + decisão + motivo).
 9. Quando algo depender do dono do projeto (Google Cloud, SHA-1, testar no celular), diga **exatamente** o que ele precisa fazer, com o comando pronto, e **continue no que não depende dele** (o modo demonstração existe para isso).
 10. Prefira a solução mais simples que cumpra o critério "Pronto quando…" do marco. Não faça push nem crie repositório remoto sem o dono do projeto pedir.

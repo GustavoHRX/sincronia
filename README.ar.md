@@ -18,11 +18,12 @@
 
 من السهل أن تفوتك تذكيرات تقويم Google: صوت إشعار، واهتزاز، ثم ينتهي الأمر. يحوّل SincronIA أحداثك ومهامك إلى **منبّهات توقظك فعلًا**: بملء الشاشة فوق شاشة القفل، وترنّ حتى في الوضع الصامت ووضع "عدم الإزعاج"، مع زرّي "غفوة" و"إيقاف". كل ما تنشئه أو تعدّله في التطبيق يعود إلى Google، وكل ما تغيّره في Google يظهر في التطبيق.
 
-> **ملاحظة:** واجهة التطبيق حاليًا باللغة البرتغالية البرازيلية. ترجمتها مساهمة مرحّب بها!
+> **ملاحظة:** التطبيق متاح **بالبرتغالية البرازيلية والإنجليزية** ويتبع لغة هاتفك (وفي Android 13 وما بعده يمكنك أيضًا اختيار لغة التطبيق وحده). نرحّب بالمساهمة في ترجمته إلى لغات أخرى!
 
 ## الميزات
 
 - **ثلاثة أوضاع، على بُعد لمسة واحدة:** **التقويم** (أزرق)، و**العادات** (أخضر)، و**الأهداف** (أصفر). المس العنوان أو اسحبه للتبديل.
+- **لغتان:** البرتغالية البرازيلية والإنجليزية، بما في ذلك التواريخ ("terça-feira, 15 de dezembro" / "Tuesday, December 15").
 - شاشة **اليوم**: تحية، ومستواك، والمهام المتأخرة، وعناصر طوال اليوم، وخط زمني مع علامة "الآن"، والمهام المنجزة اليوم.
 - **التقويم** على شكل شهر كامل، مع نقطة ملوّنة لكل حساب، و**المهام** (كل قوائمك في مهام Google، مع المهام الفرعية).
 - **إنشاء وتعديل وحذف** الأحداث والمهام، مع مزامنة في الاتجاهين مع Google. حتى **3 حسابات Google**، لكل منها لونه.
@@ -43,9 +44,13 @@
 
 | **اليوم** | **التقويم** | **العادات** |
 |:---:|:---:|:---:|
-| <img src="docs/assets/screens/hoje.png" width="220" alt="اليوم"> | <img src="docs/assets/screens/agenda.png" width="220" alt="التقويم"> | <img src="docs/assets/screens/habitos.png" width="220" alt="العادات"> |
+| <img src="docs/assets/screens/en/hoje.png" width="220" alt="اليوم"> | <img src="docs/assets/screens/en/agenda.png" width="220" alt="التقويم"> | <img src="docs/assets/screens/en/habitos.png" width="220" alt="العادات"> |
 | **الأهداف** | **الملف الشخصي والمستوى** | **العجلة اليومية** |
-| <img src="docs/assets/screens/metas.png" width="220" alt="الأهداف"> | <img src="docs/assets/screens/perfil.png" width="220" alt="الملف الشخصي والمستوى"> | <img src="docs/assets/screens/roleta.png" width="220" alt="العجلة اليومية"> |
+| <img src="docs/assets/screens/en/metas.png" width="220" alt="الأهداف"> | <img src="docs/assets/screens/en/perfil.png" width="220" alt="الملف الشخصي والمستوى"> | <img src="docs/assets/screens/en/roleta.png" width="220" alt="العجلة اليومية"> |
+
+**بالبرتغالية:**
+
+<img src="docs/assets/screens/pt-BR/hoje.png" width="160" alt="بالبرتغالية 1"> <img src="docs/assets/screens/pt-BR/habitos.png" width="160" alt="بالبرتغالية 2"> <img src="docs/assets/screens/pt-BR/roleta.png" width="160" alt="بالبرتغالية 3">
 
 <sub>وضع العرض التوضيحي، ببيانات نموذجية.</sub>
 

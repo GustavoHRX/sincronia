@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.today
 
+import com.sincronia.app.core.i18n.AppDates
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,11 +51,9 @@ import com.sincronia.app.ui.components.TaskCard
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-private val ptBr = Locale.forLanguageTag("pt-BR")
-private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", ptBr)
-private val shortDate = DateTimeFormatter.ofPattern("d/M")
+private val dateFormat: DateTimeFormatter get() = AppDates.skeleton("EEEEdMMMM")
+private val shortDate: DateTimeFormatter get() = AppDates.skeleton("dM")
 private val hourFormat = DateTimeFormatter.ofPattern("HH:mm")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -150,7 +149,7 @@ private fun Header(state: TodayUiState) {
     val title = state.firstName?.let { stringResource(R.string.greeting_with_name, greeting, it) } ?: greeting
     Text(title, Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp).semantics { heading() },
         style = MaterialTheme.typography.headlineMedium)
-    Text(state.date.format(dateFormat).replaceFirstChar { it.titlecase(ptBr) },
+    Text(state.date.format(dateFormat).let(AppDates::capitalize),
         Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

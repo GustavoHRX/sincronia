@@ -19,6 +19,7 @@ Os lembretes do Google Agenda passam despercebidos: um som de notificação, uma
 ## Funcionalidades
 
 - **Três modos, a um toque de distância:** **Agenda** (azul), **Hábitos** (verde) e **Metas** (amarelo). Toque ou arraste o título para trocar.
+- **Dois idiomas:** português do Brasil e inglês, inclusive nas datas ("terça-feira, 15 de dezembro" / "Tuesday, December 15"). No Android 13+, dá para escolher o idioma só do app.
 - Tela **Hoje**: saudação, seu nível, tarefas atrasadas, itens de dia inteiro, linha do tempo com a marca de "agora" e tarefas concluídas hoje.
 - **Agenda** como calendário do mês, com um pontinho colorido por conta, e **Tarefas** (todas as suas listas do Google Tasks, com subtarefas).
 - **Criar, editar e excluir** eventos e tarefas, com sincronização nos dois sentidos. Até **3 contas Google**, cada uma com a sua cor.
@@ -39,9 +40,13 @@ Os lembretes do Google Agenda passam despercebidos: um som de notificação, uma
 
 | **Hoje** | **Agenda** | **Hábitos** |
 |:---:|:---:|:---:|
-| <img src="docs/assets/screens/hoje.png" width="220" alt="Hoje"> | <img src="docs/assets/screens/agenda.png" width="220" alt="Agenda"> | <img src="docs/assets/screens/habitos.png" width="220" alt="Hábitos"> |
+| <img src="docs/assets/screens/pt-BR/hoje.png" width="220" alt="Hoje"> | <img src="docs/assets/screens/pt-BR/agenda.png" width="220" alt="Agenda"> | <img src="docs/assets/screens/pt-BR/habitos.png" width="220" alt="Hábitos"> |
 | **Metas** | **Perfil e nível** | **Roleta diária** |
-| <img src="docs/assets/screens/metas.png" width="220" alt="Metas"> | <img src="docs/assets/screens/perfil.png" width="220" alt="Perfil e nível"> | <img src="docs/assets/screens/roleta.png" width="220" alt="Roleta diária"> |
+| <img src="docs/assets/screens/pt-BR/metas.png" width="220" alt="Metas"> | <img src="docs/assets/screens/pt-BR/perfil.png" width="220" alt="Perfil e nível"> | <img src="docs/assets/screens/pt-BR/roleta.png" width="220" alt="Roleta diária"> |
+
+**In English:**
+
+<img src="docs/assets/screens/en/hoje.png" width="160" alt="In English 1"> <img src="docs/assets/screens/en/habitos.png" width="160" alt="In English 2"> <img src="docs/assets/screens/en/roleta.png" width="160" alt="In English 3">
 
 <sub>Modo demonstração, com dados de exemplo.</sub>
 

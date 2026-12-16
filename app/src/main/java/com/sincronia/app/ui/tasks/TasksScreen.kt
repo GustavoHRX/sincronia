@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.tasks
 
+import com.sincronia.app.core.i18n.AppDates
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -107,7 +108,7 @@ private fun orderTasks(tasks: List<TaskEntity>): List<TaskEntity> {
 
 @Composable
 private fun TaskRow(task: TaskEntity, actions: ItemActions, complete: (TaskEntity, Boolean) -> Unit) {
-    val date = task.dueDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag("pt-BR")))
+    val date = task.dueDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(AppDates.locale()))
     TaskCard(task, date, Modifier.padding(start = if (task.parentId == null) 0.dp else 20.dp),
         onClick = { actions.openTask(task.localId) }, onCompletedChange = { complete(task, it) })
 }

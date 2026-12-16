@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.goals
 
+import com.sincronia.app.core.i18n.AppDates
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -60,11 +61,9 @@ import com.sincronia.app.ui.shell.accent
 import com.sincronia.app.ui.theme.GoldDeep
 import com.sincronia.app.ui.theme.GoldLight
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-private val ptBr = Locale.forLanguageTag("pt-BR")
-private val monthFormat = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", ptBr)
-private val dayFormat = DateTimeFormatter.ofPattern("d 'de' MMMM", ptBr)
+private val monthFormat: DateTimeFormatter get() = AppDates.skeleton("MMMMy")
+private val dayFormat: DateTimeFormatter get() = AppDates.skeleton("dMMMM")
 
 /** Text and icons on the gold of the Metas buttons (dark brown, AA on amber). */
 val OnGold = Color(0xFF3E2E00)
@@ -144,7 +143,7 @@ private fun MonthHeader(state: GoalsUiState, onPrevious: () -> Unit, onNext: () 
             modifier = Modifier.weight(1f),
             label = "goalsMonth",
         ) { month ->
-            Text(month.atDay(1).format(monthFormat).replaceFirstChar { it.titlecase(ptBr) },
+            Text(month.atDay(1).format(monthFormat).let(AppDates::capitalize),
                 Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center)
         }

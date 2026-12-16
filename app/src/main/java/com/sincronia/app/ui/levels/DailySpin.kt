@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.levels
 
+import com.sincronia.app.core.i18n.AppDates
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -266,7 +267,7 @@ private fun SpinOverlay(screen: SpinScreen, sound: Boolean, viewModel: DailySpin
                 }
                 is SpinScreen.Reveal -> RevealCard(screen.prize, sound, onTake = viewModel::take)
                 is SpinScreen.Declined -> Surface(Modifier.padding(top = 28.dp), shape = RoundedCornerShape(16.dp)) {
-                    Text(stringResource(R.string.spin_declined, SpinRules.bonusLabel(screen.bonus)), Modifier.padding(16.dp),
+                    Text(stringResource(R.string.spin_declined, SpinRules.bonusLabel(screen.bonus, AppDates.decimalSeparator())), Modifier.padding(16.dp),
                         style = MaterialTheme.typography.titleSmall, color = Color(0xFF2E7D32))
                 }
                 else -> Unit
@@ -284,7 +285,7 @@ private fun SpinOverlay(screen: SpinScreen, sound: Boolean, viewModel: DailySpin
 private fun SemesterChip(hundredths: Int, modifier: Modifier = Modifier) {
     Box(modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f))
         .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 5.dp)) {
-        Text(stringResource(R.string.spin_semester, SpinRules.bonusLabel(hundredths)), color = Color.White,
+        Text(stringResource(R.string.spin_semester, SpinRules.bonusLabel(hundredths, AppDates.decimalSeparator())), color = Color.White,
             style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -295,7 +296,7 @@ private fun AskButtons(preview: SpinPreview, onSpin: () -> Unit, onDecline: () -
         colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Color.White)) {
         Text(stringResource(R.string.spin_button), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
-    Text(stringResource(R.string.spin_cost, SpinRules.bonusLabel(preview.afterSpin)), Modifier.padding(top = 8.dp),
+    Text(stringResource(R.string.spin_cost, SpinRules.bonusLabel(preview.afterSpin, AppDates.decimalSeparator())), Modifier.padding(top = 8.dp),
         color = Color(0xFFCFD8E3), style = MaterialTheme.typography.bodySmall)
     TextButton(onClick = onDecline, modifier = Modifier.padding(top = 6.dp)) {
         Text(stringResource(R.string.spin_decline), color = Color(0xFFE4EBF4), style = MaterialTheme.typography.bodyMedium,
@@ -463,7 +464,7 @@ private fun RevealCard(prize: SpinPrize, sound: Boolean, onTake: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(look.head), color = look.ink, style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                Text(SpinRules.label(prize), Modifier.padding(top = 8.dp).scale(pulse.value),
+                Text(SpinRules.label(prize, AppDates.decimalSeparator()), Modifier.padding(top = 8.dp).scale(pulse.value),
                     style = TextStyle(brush = look.number, fontSize = if (prize == SpinPrize.DOUBLE) 76.sp else 60.sp, fontWeight = FontWeight.Black))
                 Text(stringResource(look.text), Modifier.padding(top = 8.dp), color = look.ink,
                     style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
@@ -562,7 +563,7 @@ private fun DeclineSheet(preview: SpinPreview, onBack: () -> Unit, onConfirm: ()
                 .padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.spin_decline_bonus), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text("${SpinRules.bonusLabel(preview.now)} → ${SpinRules.bonusLabel(preview.afterDecline)}",
+                    Text("${SpinRules.bonusLabel(preview.now, AppDates.decimalSeparator())} → ${SpinRules.bonusLabel(preview.afterDecline, AppDates.decimalSeparator())}",
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2E7D32))
                 }
                 Text(stringResource(R.string.spin_decline_reset), style = MaterialTheme.typography.bodySmall,

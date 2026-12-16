@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.editor
 
+import com.sincronia.app.core.i18n.AppDates
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
@@ -80,10 +81,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-private val ptBr = Locale.forLanguageTag("pt-BR")
-private val dateLabel = DateTimeFormatter.ofPattern("EEE, d 'de' MMM 'de' yyyy", ptBr)
+private val dateLabel: DateTimeFormatter get() = AppDates.skeleton("EEEdMMMy")
 private val timeLabel = DateTimeFormatter.ofPattern("HH:mm")
 
 /** Sprint 10 (request of 14/12, option B): rows with an icon each, like Google Agenda; less text on screen. */
@@ -297,7 +296,7 @@ private fun DateTimeLine(
     var pickTime by remember { mutableStateOf(false) }
     IconRow(null) {
         if (date != null) {
-            Text(date.format(dateLabel).replaceFirstChar { it.titlecase(ptBr) },
+            Text(date.format(dateLabel).let(AppDates::capitalize),
                 Modifier.weight(1f).clickable(enabled = enabled && dateEnabled) { pickDate = true }.padding(vertical = 12.dp)
                     .semantics { contentDescription = "$label: ${date.format(dateLabel)}" },
                 style = MaterialTheme.typography.bodyLarge,

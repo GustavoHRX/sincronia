@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.settings
 
+import com.sincronia.app.core.i18n.AppDates
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -77,7 +78,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
-private val dateTimeFormat = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm")
+private val dayMonthFormat: DateTimeFormatter get() = AppDates.skeleton("ddMM")
 
 /** F10: account, alarms, sync, permissions, battery and diagnostics. Sprint 3: shown as the Perfil screen. */
 @Composable
@@ -323,7 +324,10 @@ private fun syncStatus(state: WorkInfo.State?, lastSync: Instant?): String = whe
     state == WorkInfo.State.RUNNING -> stringResource(R.string.settings_syncing)
     state != null -> stringResource(R.string.settings_sync_waiting)
     lastSync == null -> stringResource(R.string.settings_last_sync_never)
-    else -> stringResource(R.string.settings_last_sync, lastSync.atZone(ZoneId.systemDefault()).format(dateTimeFormat))
+    else -> lastSync.atZone(ZoneId.systemDefault()).let { at ->
+        stringResource(R.string.settings_last_sync,
+            stringResource(R.string.settings_date_time, at.format(dayMonthFormat), at.format(timeFormat)))
+    }
 }
 
 @Composable

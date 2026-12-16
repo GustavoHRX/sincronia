@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.agenda
 
+import com.sincronia.app.core.i18n.AppDates
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,13 +77,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-private val ptBr = Locale.forLanguageTag("pt-BR")
-private val monthFormat = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", ptBr)
-private val dayTitleFormat = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", ptBr)
-private val shortDayFormat = DateTimeFormatter.ofPattern("EEE, d 'de' MMM", ptBr)
-private val cellDateFormat = DateTimeFormatter.ofPattern("d 'de' MMMM", ptBr)
+private val monthFormat: DateTimeFormatter get() = AppDates.skeleton("MMMMy")
+private val dayTitleFormat: DateTimeFormatter get() = AppDates.skeleton("EEEEdMMMM")
+private val shortDayFormat: DateTimeFormatter get() = AppDates.skeleton("EEEdMMM")
+private val cellDateFormat: DateTimeFormatter get() = AppDates.skeleton("dMMMM")
 
 /** Text on the gold banner: dark brown, readable on both ends of the gradient. */
 private val OnGoldBanner = Color(0xFF4A3300)
@@ -117,7 +116,7 @@ fun AgendaScreen(actions: ItemActions, viewModel: AgendaViewModel = hiltViewMode
                 item(key = "grid") { MonthCalendar(state, viewModel::select, viewModel::moveMonth) }
                 item(key = "day") {
                     val title = if (state.selected == state.today) stringResource(R.string.agenda_today_title)
-                        else state.selected.format(dayTitleFormat).replaceFirstChar { it.titlecase(ptBr) }
+                        else state.selected.format(dayTitleFormat).let(AppDates::capitalize)
                     Text(title, Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp).semantics { heading() },
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 }
@@ -156,7 +155,7 @@ fun AgendaScreen(actions: ItemActions, viewModel: AgendaViewModel = hiltViewMode
 @Composable
 private fun ImportantBanner(day: LocalDate, today: LocalDate, titles: List<String>) {
     val title = if (day == today) stringResource(R.string.agenda_important_today)
-        else stringResource(R.string.agenda_important_day, day.format(shortDayFormat).replaceFirstChar { it.titlecase(ptBr) })
+        else stringResource(R.string.agenda_important_day, day.format(shortDayFormat).let(AppDates::capitalize))
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(16.dp))
@@ -184,7 +183,7 @@ private fun MonthHeader(state: AgendaUiState, onPrevious: () -> Unit, onNext: ()
         AnimatedContent(targetState = state.month, transitionSpec = { slideSideways(forward = targetState > initialState) },
             modifier = Modifier.weight(1f), label = "agendaMonthTitle") { month ->
             val pickLabel = stringResource(R.string.agenda_pick_day)
-            Text(month.atDay(1).format(monthFormat).replaceFirstChar { it.titlecase(ptBr) },
+            Text(month.atDay(1).format(monthFormat).let(AppDates::capitalize),
                 Modifier.fillMaxWidth().clickable(onClick = onPick).padding(vertical = 8.dp)
                     .semantics { heading(); contentDescription = pickLabel },
                 style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)

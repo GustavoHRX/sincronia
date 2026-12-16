@@ -238,6 +238,7 @@
     <string name="settings_diagnostics">Exportar diagnóstico</string>
     <string name="settings_diagnostics_hint">Gera um arquivo com o registro do app, sem e-mails, títulos nem tokens, para enviar a quem for ajudar.</string>
     <string name="settings_diagnostics_share">Enviar diagnóstico</string>
+    <string name="settings_date_time">%1$s às %2$s</string>
 
     <!-- Sprint 7: modo Metas -->
     <string name="goals_month_prev">Mês anterior</string>

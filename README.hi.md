@@ -16,11 +16,12 @@
 
 Google Calendar के रिमाइंडर आसानी से छूट जाते हैं: एक नोटिफ़िकेशन की आवाज़, एक वाइब्रेशन, और बस। SincronIA आपके इवेंट और टास्क को **ऐसे अलार्म में बदल देता है जो सच में जगा दें**: लॉक स्क्रीन के ऊपर फ़ुल स्क्रीन, साइलेंट और "परेशान न करें" मोड में भी बजता है, "स्नूज़" और "बंद करें" के साथ। ऐप में आप जो भी बनाते या बदलते हैं, वह Google में वापस जाता है, और Google में किया गया हर बदलाव ऐप में दिखता है।
 
-> **ध्यान दें:** ऐप का इंटरफ़ेस अभी ब्राज़ीलियाई पुर्तगाली में है। इसका अनुवाद करना एक स्वागत योग्य योगदान है!
+> **ध्यान दें:** ऐप **ब्राज़ीलियाई पुर्तगाली और अंग्रेज़ी** में उपलब्ध है और आपके फ़ोन की भाषा अपनाता है (Android 13+ पर आप इसे सिर्फ़ ऐप के लिए भी चुन सकते हैं)। दूसरी भाषाओं में अनुवाद का स्वागत है!
 
 ## सुविधाएँ
 
 - **तीन मोड, बस एक टैप की दूरी पर:** **कैलेंडर** (नीला), **आदतें** (हरा) और **लक्ष्य** (पीला)। बदलने के लिए शीर्षक पर टैप करें या उसे खिसकाएँ।
+- **दो भाषाएँ:** ब्राज़ीलियाई पुर्तगाली और अंग्रेज़ी, तारीखों समेत ("terça-feira, 15 de dezembro" / "Tuesday, December 15")।
 - **आज** स्क्रीन: अभिवादन, आपका लेवल, देर से चल रहे टास्क, पूरे दिन के आइटम, "अभी" की लाइन वाली टाइमलाइन, और आज पूरे हुए टास्क।
 - **कैलेंडर** महीने के रूप में, हर खाते के लिए एक रंगीन बिंदु के साथ, और **टास्क** (आपकी सभी Google Tasks सूचियाँ, सब-टास्क के साथ)।
 - इवेंट और टास्क **बनाएँ, बदलें, हटाएँ**, Google के साथ दोनों तरफ़ सिंक के साथ। **3 Google खातों** तक, हर एक का अपना रंग।
@@ -41,9 +42,13 @@ Google Calendar के रिमाइंडर आसानी से छूट
 
 | **आज** | **कैलेंडर** | **आदतें** |
 |:---:|:---:|:---:|
-| <img src="docs/assets/screens/hoje.png" width="220" alt="आज"> | <img src="docs/assets/screens/agenda.png" width="220" alt="कैलेंडर"> | <img src="docs/assets/screens/habitos.png" width="220" alt="आदतें"> |
+| <img src="docs/assets/screens/en/hoje.png" width="220" alt="आज"> | <img src="docs/assets/screens/en/agenda.png" width="220" alt="कैलेंडर"> | <img src="docs/assets/screens/en/habitos.png" width="220" alt="आदतें"> |
 | **लक्ष्य** | **प्रोफ़ाइल और लेवल** | **रोज़ का चक्र** |
-| <img src="docs/assets/screens/metas.png" width="220" alt="लक्ष्य"> | <img src="docs/assets/screens/perfil.png" width="220" alt="प्रोफ़ाइल और लेवल"> | <img src="docs/assets/screens/roleta.png" width="220" alt="रोज़ का चक्र"> |
+| <img src="docs/assets/screens/en/metas.png" width="220" alt="लक्ष्य"> | <img src="docs/assets/screens/en/perfil.png" width="220" alt="प्रोफ़ाइल और लेवल"> | <img src="docs/assets/screens/en/roleta.png" width="220" alt="रोज़ का चक्र"> |
+
+**पुर्तगाली में:**
+
+<img src="docs/assets/screens/pt-BR/hoje.png" width="160" alt="पुर्तगाली में 1"> <img src="docs/assets/screens/pt-BR/habitos.png" width="160" alt="पुर्तगाली में 2"> <img src="docs/assets/screens/pt-BR/roleta.png" width="160" alt="पुर्तगाली में 3">
 
 <sub>डेमो मोड, नमूना डेटा के साथ।</sub>
 

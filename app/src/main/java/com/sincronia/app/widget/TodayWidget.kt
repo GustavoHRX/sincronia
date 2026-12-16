@@ -1,5 +1,6 @@
 package com.sincronia.app.widget
 
+import com.sincronia.app.core.i18n.AppDates
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -52,12 +53,10 @@ import com.sincronia.app.data.settings.AppMode
 import com.sincronia.app.ui.theme.DarkColorScheme
 import com.sincronia.app.ui.theme.LightColorScheme
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.flow.first
 
 private val colors = ColorProviders(light = LightColorScheme, dark = DarkColorScheme)
-private val ptBr = Locale.forLanguageTag("pt-BR")
-private val dateFormat = DateTimeFormatter.ofPattern("EEE, d 'de' MMM", ptBr)
+private val dateFormat: DateTimeFormatter get() = AppDates.skeleton("EEEdMMM")
 private val hourFormat = DateTimeFormatter.ofPattern("HH:mm")
 
 /** Sprint 9: the "Hoje" home screen widget. Data is read again on every update (see [WidgetRefresher]). */

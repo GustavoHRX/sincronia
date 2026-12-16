@@ -16,11 +16,12 @@
 
 Google Calendar reminders are easy to miss: a notification sound, a vibration, and it's gone. SincronIA turns your events and tasks into **alarms that actually wake you up**: full screen over the lock screen, ringing even in silent mode and Do Not Disturb, with Snooze and Dismiss. Everything you create or edit in the app goes back to Google, and everything you change on Google shows up in the app.
 
-> **Note:** the app's interface is currently in Brazilian Portuguese. Translating it is a welcome contribution!
+> **Note:** the app is available in **Brazilian Portuguese and English** and follows your phone's language (on Android 13+ you can also pick it per app). Translations into other languages are a welcome contribution!
 
 ## Features
 
 - **Three modes, one tap apart:** **Agenda** (blue), **Habits** (green) and **Goals** (yellow). Tap or swipe the title to switch.
+- **Two languages:** Brazilian Portuguese and English, dates included ("Tuesday, December 15" / "terça-feira, 15 de dezembro").
 - **Today** screen: greeting, your level, overdue tasks, all-day items, a timeline with a "now" line, and tasks completed today.
 - **Agenda** as a month calendar with a colored dot per account, and **Tasks** (all your Google Tasks lists, with subtasks).
 - **Create, edit, delete** events and tasks, with two-way sync to Google. Up to **3 Google accounts**, each with its own color.
@@ -41,9 +42,13 @@ Google Calendar reminders are easy to miss: a notification sound, a vibration, a
 
 | **Today** | **Agenda** | **Habits** |
 |:---:|:---:|:---:|
-| <img src="docs/assets/screens/hoje.png" width="220" alt="Today"> | <img src="docs/assets/screens/agenda.png" width="220" alt="Agenda"> | <img src="docs/assets/screens/habitos.png" width="220" alt="Habits"> |
+| <img src="docs/assets/screens/en/hoje.png" width="220" alt="Today"> | <img src="docs/assets/screens/en/agenda.png" width="220" alt="Agenda"> | <img src="docs/assets/screens/en/habitos.png" width="220" alt="Habits"> |
 | **Goals** | **Profile and level** | **Daily roulette** |
-| <img src="docs/assets/screens/metas.png" width="220" alt="Goals"> | <img src="docs/assets/screens/perfil.png" width="220" alt="Profile and level"> | <img src="docs/assets/screens/roleta.png" width="220" alt="Daily roulette"> |
+| <img src="docs/assets/screens/en/metas.png" width="220" alt="Goals"> | <img src="docs/assets/screens/en/perfil.png" width="220" alt="Profile and level"> | <img src="docs/assets/screens/en/roleta.png" width="220" alt="Daily roulette"> |
+
+**Em português:**
+
+<img src="docs/assets/screens/pt-BR/hoje.png" width="160" alt="Em português 1"> <img src="docs/assets/screens/pt-BR/habitos.png" width="160" alt="Em português 2"> <img src="docs/assets/screens/pt-BR/roleta.png" width="160" alt="Em português 3">
 
 <sub>Demo mode, with sample data.</sub>
 

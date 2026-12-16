@@ -1,5 +1,6 @@
 package com.sincronia.app.ui.components
 
+import com.sincronia.app.core.i18n.AppDates
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,8 +33,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 private val hourFormat = DateTimeFormatter.ofPattern("HH:mm")
-private val dayHourFormat = DateTimeFormatter.ofPattern("d/M HH:mm")
-private val dayFormat = DateTimeFormatter.ofPattern("d/M")
+private val dayHourFormat: DateTimeFormatter get() = AppDates.skeleton("dMHHmm")
+private val dayFormat: DateTimeFormatter get() = AppDates.skeleton("dM")
 
 /** Sprint 8 (part 3): XP of each task (localId to 5 or 10), provided by the nav host; missing = no badge. */
 val LocalTaskXp = compositionLocalOf<Map<String, Int>> { emptyMap() }

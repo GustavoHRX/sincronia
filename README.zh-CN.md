@@ -16,11 +16,12 @@
 
 Google 日历的提醒很容易被忽略：一声通知、一下振动，就过去了。SincronIA 把你的日程和任务变成**真正能叫醒你的闹钟**：在锁屏上全屏显示，即使在静音和"勿扰"模式下也会响铃，并提供"稍后提醒"和"关闭"。你在应用中创建或编辑的一切都会同步回 Google，你在 Google 上的修改也会出现在应用中。
 
-> **注意：** 应用界面目前为巴西葡萄牙语。欢迎贡献翻译！
+> **注意：** 应用提供**巴西葡萄牙语和英语**两种语言，并跟随手机的语言设置（在 Android 13 及以上版本中，也可以单独为应用选择语言）。欢迎贡献其他语言的翻译！
 
 ## 功能
 
 - **三种模式，一触即换：** **日程**（蓝色）、**习惯**（绿色）和**目标**（黄色）。点按或滑动标题即可切换。
+- **两种语言：** 巴西葡萄牙语和英语，日期格式也随之变化（"terça-feira, 15 de dezembro" / "Tuesday, December 15"）。
 - **今天**页面：问候语、你的等级、逾期任务、全天事项、带"现在"指示线的时间轴，以及今天已完成的任务。
 - **日程**以月历显示，每个账号一个彩色圆点；**任务**显示你所有的 Google Tasks 列表（含子任务）。
 - **创建、编辑、删除**日程和任务，与 Google 双向同步。最多支持 **3 个 Google 账号**，每个账号有自己的颜色。
@@ -41,9 +42,13 @@ Google 日历的提醒很容易被忽略：一声通知、一下振动，就过�
 
 | **今天** | **日程** | **习惯** |
 |:---:|:---:|:---:|
-| <img src="docs/assets/screens/hoje.png" width="220" alt="今天"> | <img src="docs/assets/screens/agenda.png" width="220" alt="日程"> | <img src="docs/assets/screens/habitos.png" width="220" alt="习惯"> |
+| <img src="docs/assets/screens/en/hoje.png" width="220" alt="今天"> | <img src="docs/assets/screens/en/agenda.png" width="220" alt="日程"> | <img src="docs/assets/screens/en/habitos.png" width="220" alt="习惯"> |
 | **目标** | **个人资料和等级** | **每日转盘** |
-| <img src="docs/assets/screens/metas.png" width="220" alt="目标"> | <img src="docs/assets/screens/perfil.png" width="220" alt="个人资料和等级"> | <img src="docs/assets/screens/roleta.png" width="220" alt="每日转盘"> |
+| <img src="docs/assets/screens/en/metas.png" width="220" alt="目标"> | <img src="docs/assets/screens/en/perfil.png" width="220" alt="个人资料和等级"> | <img src="docs/assets/screens/en/roleta.png" width="220" alt="每日转盘"> |
+
+**葡萄牙语界面:**
+
+<img src="docs/assets/screens/pt-BR/hoje.png" width="160" alt="葡萄牙语界面 1"> <img src="docs/assets/screens/pt-BR/habitos.png" width="160" alt="葡萄牙语界面 2"> <img src="docs/assets/screens/pt-BR/roleta.png" width="160" alt="葡萄牙语界面 3">
 
 <sub>演示模式，使用示例数据。</sub>
 
